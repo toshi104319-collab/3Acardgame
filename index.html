@@ -39,7 +39,8 @@ body.light{background:#f4f6ee;color:#18261f}body.light button{border:1px solid #
 body{background:#000}textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:6px}#rn{width:100%;box-sizing:border-box}#ov p{white-space:pre-wrap}
 .room{display:block;width:100%;text-align:left;margin:8px 0}.room .av{width:30px;height:30px;font-size:14px;display:inline-flex;margin-right:3px;border-width:1px}
 #crop{position:fixed;inset:0;background:#000;color:#fff;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center}#crop canvas{touch-action:none;max-width:90vw;border:2px solid #f7e58c}
-</style></head><body><nav id="nav"></nav><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
+#spin{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;border:6px solid #8886;border-top-color:#f7e58c;border-radius:50%;animation:spin .8s linear infinite;z-index:40;pointer-events:none}#spin[hidden]{display:none}@keyframes spin{to{transform:rotate(360deg)}}
+</style></head><body><nav id="nav"></nav><div id="spin" hidden></div><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
 let LANG='ja';try{LANG=localStorage.cbl||'ja'}catch(e){}
 const L=`自作カードゲーム|My Card Game|Il mio gioco di carte
 国語|Japanese|Giapponese
@@ -301,6 +302,14 @@ HPが減り始める科目数|Subjects before HP penalty|Materie prima della pen
 カードの画像、招待コード、データは外部に公開しません。|Do not share card images, invite codes or data outside.|Non diffondere immagini, codici o dati.
 ルールを変更できるのは部屋主だけです。|Only the room owner can change the rules.|Solo il proprietario può cambiare le regole.
 戻る|Back|Indietro
+部屋を削除|Delete room|Elimina stanza
+この部屋を削除しますか？全員が使えなくなり、元に戻せません。|Delete this room? No one can use it again and this cannot be undone.|Eliminare la stanza? Nessuno potrà più usarla e non si può annullare.
+削除されたか、読み込めない部屋です|This room was deleted or cannot be loaded|Stanza eliminata o non caricabile
+一覧から消す|Remove from list|Rimuovi dall'elenco
+メールアドレスの形が正しくありません|The email address is not valid|L'indirizzo email non è valido
+このメールは登録済みです。「ログイン」を使ってください|This email is already registered. Use "Log in".|Email già registrata. Usa "Accedi".
+メールかパスワードが違います|Wrong email or password|Email o password errata
+パスワードを入れてください|Enter a password|Inserisci la password
 ホーム|Home|Home
 記録|Records|Dati
 デッキ画面の「このデッキを保存」で追加できます。|Add one with "Save this deck" on the Deck screen.|Aggiungine uno con "Salva questo mazzo" nella schermata Mazzo.`;
@@ -480,8 +489,9 @@ const J=async(u,o)=>{const r=await fetch(u,o),d=await r.json();if(!r.ok)throw ne
 const keepU=(uid,token,ref,name)=>{U={uid,token,ref,name,exp:Date.now()+3e6};localStorage.cbu=JSON.stringify(U)};
 async function token(){if(Date.now()>U.exp){const d=await J('https://securetoken.googleapis.com/v1/token?key='+KEY,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:U.ref})});keepU(U.uid,d.id_token,d.refresh_token,U.name)}return U.token}
 const db=async(p,method='GET',body)=>J(`${DB}/${p}.json?auth=${await token()}`,{method,body:body===undefined?undefined:JSON.stringify(body)});
-const fail=e=>alert('通信に失敗しました：'+e.message);
-async function login(isNew){try{const email=$('#em').value.trim(),password=$('#pw').value,name=$('#nm').value.trim()||email.split('@')[0];
+const ERR={INVALID_EMAIL:'メールアドレスの形が正しくありません',EMAIL_EXISTS:'このメールは登録済みです。「ログイン」を使ってください',INVALID_LOGIN_CREDENTIALS:'メールかパスワードが違います',MISSING_PASSWORD:'パスワードを入れてください'};
+const fail=e=>alert(ERR[e.message]||'通信に失敗しました：'+e.message);
+async function login(isNew){try{const email=$('#em').value.normalize('NFKC').replace(/\s/g,''),password=$('#pw').value,name=$('#nm').value.trim()||email.split('@')[0];
  const d=await J(`https://identitytoolkit.googleapis.com/v1/accounts:${isNew?'signUp':'signInWithPassword'}?key=${KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
  keepU(d.localId,d.idToken,d.refreshToken,name);if(isNew)await db(`users/${U.uid}/name`,'PUT',name);else U.name=await db(`users/${U.uid}/name`)||name;U.icon=await db(`users/${U.uid}/icon`)||'';localStorage.cbu=JSON.stringify(U);home()}catch(e){fail(e)}}
 function loginView(){view(`<h1>自作カードゲーム</h1>${langSel()}<label>メール <input id="em" type="email"></label><label>パスワード（6文字以上） <input id="pw" type="password"></label><label>表示名（新規登録のとき） <input id="nm"></label>${btn('ログイン','login()')}${btn('新規登録','login(true)')}<p>${btn('ログインせずにオフラインで遊ぶ','home()')}</p>`,null)}
@@ -494,8 +504,8 @@ function offline(){exitRoom();view(`<h2>オフライン対戦</h2><p>1台を交�
 const back=()=>D.room?lobby():offline();
 async function online(){if(!U)return loginView();if(D.room)return lobby();
  try{const ids=Object.keys(await db(`users/${U.uid}/rooms`)||{}),get=(id,k)=>db(`rooms/${id}/${k}`);
- const rooms=await Promise.all(ids.map(async id=>{const[name,cf,created,icons,mem]=await Promise.all(['data/name','data/conf','data/created','data/icons','members'].map(k=>get(id,k))),r={...DEF.rules,...JSON.parse(cf||'{}').rules};
- return `<button class="room" onclick="enter('${esc(id)}')"><b>${esc(name)}</b><br>HP ${+r.hp}　デッキ ${+r.deck}枚　コスト上限 ${+r.maxCost}<br>${Object.entries(mem||{}).map(([u,n])=>avatar(icons?.[u],n)).join('')}<br>作成日 ${created?new Date(created).toLocaleDateString(LANG):'不明'}</button>`}));
+ const rooms=await Promise.all(ids.map(async id=>{try{const[name,cf,created,icons,mem]=await Promise.all(['data/name','data/conf','data/created','data/icons','members'].map(k=>get(id,k))),r={...DEF.rules,...JSON.parse(cf||'{}').rules};
+ return `<button class="room" onclick="enter('${esc(id)}')"><b>${esc(name)}</b><br>HP ${+r.hp}　デッキ ${+r.deck}枚　コスト上限 ${+r.maxCost}<br>${Object.entries(mem||{}).map(([u,n])=>avatar(icons?.[u],n)).join('')}<br>作成日 ${created?new Date(created).toLocaleDateString(LANG):'不明'}</button>`}catch(e){return `<p>削除されたか、読み込めない部屋です ${btn('一覧から消す',`forget('${esc(id)}')`)}</p>`}}));
  view(`<h2>オンライン対戦</h2>${rooms.join('')||'<p>まだ部屋がありません。</p>'}<label>新しい部屋の名前<input id="rn"></label>${btn('部屋を追加','create()')}<label>招待コード <input id="code"></label>${btn('参加する',"enter($('#code').value.trim())")}`,home)}catch(e){fail(e)}}
 const conf=()=>JSON.stringify({rules:D.rules,events:D.events});
 async function create(){try{const name=$('#rn').value.trim()||'部屋',id=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -517,7 +527,7 @@ async function pull(){try{const d=await db(`rooms/${D.room}/live`)||{};seats=d.s
  if(d.game&&d.game!==last){last=d.game;G=JSON.parse(d.game,(k,v)=>{if(v&&v.id){const c=D.cards.find(c=>c.id===v.id);if(c)v.photo=c.photo}return v});sel=pend=null;if(shown){if(!over()){board();if(G.log)anim(G.log)}}}else if($('#lobby'))lobby()}catch(e){$('#net').textContent='受信できませんでした：'+e.message}}
 async function watch(){ES?.close();if(!D.room||!U)return;ES=new EventSource(`${DB}/rooms/${D.room}/live.json?auth=${await token()}`);let t;const f=()=>{clearTimeout(t);t=setTimeout(pull,200)};ES.addEventListener('put',f);ES.addEventListener('patch',f);ES.addEventListener('auth_revoked',()=>{U.exp=0;watch()})}
 function lobby(){const s=seat();view(`<div id="lobby"><h2>部屋</h2><p>招待コード：<b>${esc(D.room)}</b></p><p>${menu()}</p>${[0,1].map(i=>`<p>プレイヤー${i+1}：${esc(seats[i]?.name||'空席')} ${seats[i]?(i===s?btn('席を立つ',`stand(${i})`):''):btn('ここに座る',`sit(${i})`,s>=0)}</p>`).join('')}
- <p>座る前に「デッキ」でルールの枚数を組んでください。座らなければ観戦です。</p>${s>=0?btn('対戦を始める','begin2()',!(seats[0]&&seats[1])):''}${G?.online?btn(s<0?'観戦する':'対戦に戻る','board()'):''}<p>${btn('カードとルールを再読み込み','sync()')}${btn('部屋を出る','leave()')}</p></div>`,leave)}
+ <p>座る前に「デッキ」でルールの枚数を組んでください。座らなければ観戦です。</p>${s>=0?btn('対戦を始める','begin2()',!(seats[0]&&seats[1])):''}${G?.online?btn(s<0?'観戦する':'対戦に戻る','board()'):''}<p>${btn('カードとルールを再読み込み','sync()')}${btn('部屋を出る','leave()')}${D.isOwner?btn('部屋を削除','dropRoom()'):''}</p></div>`,leave)}
 async function sit(i){if(count(0)!==R().deck)return alert('デッキ（プレイヤー1）をルールの枚数にしてください');try{if(await db(`rooms/${D.room}/live/seats/${i}`))return pull();await db(`rooms/${D.room}/live/seats/${i}`,'PUT',{uid:U.uid,name:U.name,icon:U.icon||'',deck:JSON.stringify(D.decks[0])});pull()}catch(e){fail(e)}}
 const stand=i=>db(`rooms/${D.room}/live/seats/${i}`,'DELETE').then(pull,fail);
 async function begin2(){await sync();const mine=D.decks;D.decks=[0,1].map(i=>JSON.parse(seats[i].deck));start(true);D.decks=mine;save()}
@@ -560,6 +570,10 @@ function settings(){view(`<h2>ルール</h2>${Object.entries(NAMES).map(([k,n])=
 function out(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='classbattle-data.json';a.click()}
 async function load(el){try{const d=JSON.parse(await el.files[0].text());if(!d.rules||!d.cards||!d.decks||!d.events)throw 0;D=d;D.cards.forEach(norm);D.dirty=D.dirty||{};D.rules={...DEF.rules,...D.rules};save();alert('読み込みました')}catch(e){alert('このゲームのデータファイルを選んでください')}}
 // 追加機能
+let busy=0,spinT=null;const rawFetch=window.fetch.bind(window);
+window.fetch=async(...a)=>{if(!busy++)spinT=setTimeout(()=>$('#spin').hidden=false,200);try{return await rawFetch(...a)}finally{if(!--busy){clearTimeout(spinT);$('#spin').hidden=true}}};
+async function dropRoom(){const id=D.room;if(!confirm('この部屋を削除しますか？全員が使えなくなり、元に戻せません。'))return;try{await db(`rooms/${id}`,'DELETE');await db(`users/${U.uid}/rooms/${id}`,'DELETE');exitRoom();online()}catch(e){fail(e)}}
+const forget=id=>db(`users/${U.uid}/rooms/${id}`,'DELETE').then(online,fail);
 function addMove(){const n=E.c.moves.push({name:'',sub:'国語',pow:1,cost:1})-1;$('#more').insertAdjacentHTML('beforeend',`<h4>技${n+1}</h4><label>名前 <input id="mn${n}"></label><label>科目 <select id="ms${n}">${opts(SUBJ,'国語')}</select></label><label>威力 <input id="mp${n}" type="number" value="1"></label><label>コスト <input id="mc${n}" type="number" value="1"></label>`);$('#mn'+n).focus()}
 function aura(c,what){if(!G)return 0;let sum=0;G.ps.forEach((p,i)=>p.field.forEach(src=>{const f=src.fx,o=G.ps[1-i].field;if(f.when!=='常時'||f.what!==what||!has(c,f.filter))return;if(f.who==='自分'?src===c:f.who==='味方全員'?p.field.includes(c):f.who==='相手全員'?o.includes(c):f.who==='相手1体'&&o[0]===c)sum+=+f.value}));return sum}
 async function vote(id,v){const c=D.cards.find(c=>c.id===id);try{await db(`rooms/${D.room}/data/votes/${id}/${U.uid}`,'PUT',{rev:c.rev,v});await sync();hide();cards()}catch(e){fail(e)}}
