@@ -1,9 +1,56 @@
-{"rules":{
- "users":{"$u":{".read":"auth != null && auth.uid === $u",".write":"auth != null && auth.uid === $u"}},
- "rooms":{"$r":{
-  ".read":"auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()",
-  "members":{"$u":{".write":"auth != null && auth.uid === $u && $r.length === 24"}},
-  "data":{".write":"auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()"},
-  "live":{".write":"auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()"}
- }}
-}}
+{
+ "rules": {
+  "users": {
+   "$u": {
+    ".read": "auth != null && auth.uid === $u",
+    ".write": "auth != null && auth.uid === $u"
+   }
+  },
+  "rooms": {
+   "$r": {
+    ".read": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()",
+    "members": {
+     "$u": {
+      ".write": "auth != null && auth.uid === $u && $r.length === 24"
+     }
+    },
+    "data": {
+     ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && !data.exists()",
+     "cards": {
+      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()"
+     },
+     "icons": {
+      "$u": {
+       ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && auth.uid === $u"
+      }
+     },
+     "votes": {
+      "$c": {
+       "$u": {
+        ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && auth.uid === $u"
+       }
+      }
+     },
+     "name": {
+      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && !data.exists()"
+     },
+     "owner": {
+      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && !data.exists()"
+     },
+     "conf": {
+      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && data.parent().child('owner').val() === auth.uid"
+     }
+    },
+    "live": {
+     ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()"
+    }
+   }
+  },
+  "reviews": {
+   ".read": "auth != null",
+   "$u": {
+    ".write": "auth != null && auth.uid === $u"
+   }
+  }
+ }
+}
