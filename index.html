@@ -1,0 +1,183 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>クラスバトル</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+body{margin:0;padding:env(safe-area-inset-top) 10px 40px;background:#1f4a3a;color:#f4f6ee;font:15px/1.5 "Hiragino Maru Gothic ProN",sans-serif;max-width:640px;margin-inline:auto}
+button,input,select{font:inherit;padding:8px;border-radius:6px;border:1px solid #9bb5a8;background:#fff;color:#18261f;margin:2px;max-width:100%}
+button{background:#f7e58c;border:0;font-weight:bold}button:disabled{opacity:.4}
+.card{background:#fff;color:#18261f;border-radius:8px;padding:8px;margin:4px;width:140px;font-size:12px;border:3px solid #fff}
+.sel{border-color:#e85d75}.card img{width:100%;height:80px;object-fit:cover}
+.row{display:flex;flex-wrap:wrap;align-items:flex-start}label{display:block;margin:4px 0}h2{border-bottom:2px dashed #9bb5a8}
+.card{--w:min(29vw,150px);width:var(--w);height:calc(var(--w)*1.4);flex:none;box-sizing:border-box;font-size:calc(var(--w)/15);line-height:1.25;padding:.4em;margin:2px;border:.45em solid #e8c547;background:#fdf6dc;display:flex;flex-direction:column;overflow:hidden}
+.card.sel{border-color:#e85d75}.top{display:flex;gap:.3em;align-items:center;font-weight:bold}.top .n{flex:1;white-space:nowrap;overflow:hidden}.cost{background:#2563c9;color:#fff;border-radius:50%;min-width:1.5em;text-align:center}
+.pic{height:38%;flex:none;background:#cfd8d3;border:2px solid #b89a35}.pic img{width:100%;height:100%;object-fit:cover}.fx{flex:1;overflow:hidden;font-size:.85em}.mv{display:flex;justify-content:space-between;border-top:1px solid #b89a35;font-weight:bold}.at{font-size:.8em;text-align:center;border-top:1px solid #b89a35}
+.row{justify-content:center}.hand{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto}.field{min-height:calc(min(29vw,150px)*1.4);border-block:1px dashed #9bb5a8;padding:4px 0}
+.side{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:4px}.back{width:30px;height:42px;background:#7a2e3c;border:2px solid #f4f6ee;border-radius:4px;margin:1px}.pile{width:52px;height:73px;margin:0;display:flex;align-items:center;justify-content:center;font-weight:bold}
+.pic{height:40%}.at{display:flex;justify-content:space-around;border:0;margin-top:.2em}.at i{width:1.8em;height:1.8em;line-height:1.8em;border-radius:50%;border:1px solid;font-style:normal;font-weight:bold;text-align:center}
+.icon{border:1px solid;border-radius:50%;width:1.6em;text-align:center}.wk{font-size:.85em;background:#f6dede}.sp{color:#6b2fa0}
+#ov{position:fixed;inset:0;background:#0b1a14;color:#f4f6ee;overflow:auto;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;font-size:13px;z-index:9}#ov[hidden]{display:none}
+#ov .mid{grid-column:1/-1;text-align:center}#ov .card{--w:min(75vw,300px);margin:auto;color:#18261f;text-align:left}
+@media(min-width:600px){#ov{grid-template-columns:1fr auto 1fr}#ov .mid{grid-column:2;grid-row:1}#ov .l{grid-column:1;grid-row:1}}
+.it{border-color:#4a9ad1}.tr{border-color:#8b4fb0}
+.an{position:fixed;left:50%;top:40%;translate:-50% 0;z-index:20;pointer-events:none;background:#7a2e3c;color:#fff;border:3px solid #f7e58c;border-radius:10px;padding:24px 18px;font-weight:bold;white-space:nowrap;animation:flip .8s both}
+.an.atk{background:#d32f2f;animation-name:hit}.an.die{background:#444;animation-name:die}
+@keyframes flip{0%{opacity:0;transform:rotateY(90deg)}30%,75%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes hit{0%{opacity:0;transform:scale(2.5) rotate(-12deg)}30%,70%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes die{0%,35%{opacity:1}100%{opacity:0;transform:translate(35vw,35vh) scale(.2) rotate(40deg)}}
+</style></head><body><nav id="nav"></nav><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
+const SUBJ='国語,数学,英語,物理,化学,生物,地学,世界史,日本史,倫理,政経,地理,情報'.split(',');
+const WHEN=['なし','出したとき','攻撃するとき','自分の番の始め'];
+const WHO=['自分','味方全員','相手全員','相手1体','自分プレイヤー','相手プレイヤー'];
+const WHAT=['攻撃力アップ','回復','ダメージ','カードを引く'];
+const mk=(id,name,gender,vibe,club,stream,role,hp,subj,weak,fx={})=>({id,name,kind:'生徒',gender,vibe,club,stream,role,hp,subj,weak,photo:'',fx:{when:'なし',who:'自分',what:'攻撃力アップ',value:1,filter:'',...fx}});
+const ev=(name,cond,atk=0,hp=0)=>({name,cond,atk,hp});
+const DEF={rules:{hp:30,hand:4,field:3,plays:1,every:4,weak:1.5,many:4,penalty:2,copies:5,maxCost:10},
+cards:[mk('a','深夜の化学者','男子','陰キャ','帰宅部','理系','攻撃',8,{化学:5,数学:3},'国語',{when:'出したとき',what:'ダメージ',value:2}),
+mk('b','声が大きい体育委員','男子','陽キャ','運動部','文系','攻撃',11,{日本史:3,英語:2},'数学',{when:'出したとき',who:'味方全員',value:1,filter:'陽キャ'}),
+mk('c','保健室の常連','女子','陰キャ','文化部','文系','回復',9,{国語:4,生物:3},'物理'),
+mk('d','教室の太陽','女子','陽キャ','運動部','理系','回復',8,{英語:4},'化学',{when:'出したとき',who:'自分プレイヤー',what:'回復',value:3}),
+mk('e','無言の秀才','女子','陰キャ','文化部','理系','攻撃',7,{数学:6,物理:4},'日本史'),
+mk('f','遅刻の帝王','男子','陽キャ','帰宅部','文系','攻撃',10,{地理:4,政経:3},'英語',{when:'出したとき',who:'自分',what:'カードを引く',value:1}),
+mk('g','情報室の主','男子','陰キャ','文化部','理系','攻撃',9,{情報:5},'倫理'),
+mk('h','熱血担任','男子','陽キャ','運動部','文系','攻撃',13,{倫理:4,世界史:4},'地学',{when:'出したとき',who:'相手全員',what:'ダメージ',value:1})],
+events:[ev('体育祭','運動部',2),ev('文化祭','文化部',2),ev('修学旅行','陽キャ',2),ev('テスト返却','全員',0,-2),ev('昼休み','全員',0,2),ev('理系模試','理系',2),ev('文系模試','文系',2),...SUBJ.map(s=>ev(s+'の小テスト',s,3))]};
+DEF.decks=[0,1].map(()=>Object.fromEntries(DEF.cards.map(c=>[c.id,5])));
+let D=structuredClone(DEF),G=null,sel=null;
+try{D=JSON.parse(localStorage.cb)||D}catch(e){}
+const save=()=>{try{localStorage.cb=JSON.stringify(D)}catch(e){alert('保存できません。写真を減らしてください')}};
+const $=s=>document.querySelector(s),R=()=>D.rules;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+const btn=(t,f,off)=>`<button onclick="${f}" ${off?'disabled':''}>${t}</button>`;
+const view=h=>$('#app').innerHTML=h;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=c=>{const n=x=>+x||0;c.id=String(c.id).replace(/[^\w-]/g,'');c.hp=n(c.hp)||1;
+ c.moves=(c.moves||Object.entries(c.subj||{}).map(([sub,pow],i)=>({name:sub+'アタック',sub,pow,cost:i+1}))).map(m=>({name:String(m.name),sub:String(m.sub),pow:n(m.pow),cost:n(m.cost)}));
+ delete c.subj;c.weak=[].concat(c.weak||[]);c.desc=c.desc||'';c.sp={name:'',cost:2,kind:'なし',value:3,arg:'眠り',text:'',...c.sp};c.sp.cost=n(c.sp.cost);c.sp.value=n(c.sp.value);c.cost=n(c.cost??Math.min(5,Math.ceil(c.hp/4)));c.fx={name:'',text:'',...c.fx};c.fx.value=n(c.fx.value);return c};
+const ATTR=['男子','女子','陰キャ','陽キャ','運動部','文化部','帰宅部','理系','文系','生徒','先生'];
+const SP=['なし','追加ダメージ','状態付与','盤面変化','耐性'];
+const mark=n=>n<1?'⓪':n<=20?String.fromCharCode(0x245F+n):'('+n+')';
+DEF.cards[0].sp={name:'爆発実験',cost:3,kind:'追加ダメージ',value:4};DEF.cards[2].sp={name:'子守歌',cost:2,kind:'状態付与',arg:'眠り'};DEF.cards[4].sp={name:'冷静沈着',kind:'耐性',arg:'陽キャ'};
+const IT=['攻撃アップ','攻撃倍率','被ダメージ軽減','回復','属性無効','ドロー','敵を破壊','敵にダメージ','敵のコストを削る'];
+const TRIG=['相手がカードを出したとき','相手が攻撃したとき'];
+const item=(id,name,type,cost,eff,value,arg='')=>({id,name,type,cost,eff,value,arg,trig:TRIG[1],grave:false,photo:'',desc:''});
+const SAMPLES=[item('i1','数学の参考書','item',1,'攻撃アップ',2,'数学'),item('i2','購買のパン','item',1,'回復',4),item('i3','抜き打ち小テスト','trap',2,'敵にダメージ',3)];
+DEF.cards.push(...SAMPLES);
+if(!localStorage.cb)D=structuredClone(DEF);
+if(!D.items){D.items=1;SAMPLES.forEach(x=>D.cards.some(c=>c.id===x.id)||D.cards.push(structuredClone(x)))}
+D.rules={...DEF.rules,...D.rules};D.cards.forEach(norm);D.dirty=D.dirty||{};
+const has=(c,f)=>!f||f==='全員'||[c.gender,c.vibe,c.club,c.stream,c.role,c.kind].includes(f)||c.moves.some(m=>m.sub===f);
+const spText=p=>p.text||({追加ダメージ:`相手1体に${p.value}ダメージ`,状態付与:`相手1体を${p.arg}にする`,盤面変化:`イベントを「${p.arg}」に変える`,耐性:`${p.arg}からのダメージを半分にする`}[p.kind]||'');
+const V=[];
+const itemText=c=>`${c.type==='trap'?c.trig+'、':''}${c.arg?c.arg+'：':''}${c.eff} ${c.value}${c.grave?'×墓地の枚数':''}`;
+const face=(c,act='',cls='',label='')=>c.type?`<div class="card ${c.type==='trap'?'tr':'it'} ${cls}" onclick="show(${V.push({c,act,label})-1})"><div class="top"><span class="cost">${c.cost}</span><span class="n">${esc(c.name)}</span></div><div class="pic">${c.photo?`<img src="${esc(c.photo)}">`:''}</div><div class="fx">${c.type==='trap'?'トラップ':'アイテム'}<br>${esc(itemText(c))}</div></div>`:`<div class="card ${cls}" onclick="show(${V.push({c,act,label})-1})"><div class="top"><span class="cost">${c.cost}</span><span class="n">${esc(c.name)}</span><span>HP${c.cur??c.hp}</span><span class="icon" style="color:${c.role==='回復'?'#1c9a4a':'#d32f2f'}">${c.role==='回復'?'♥':'🗡\uFE0E'}</span></div>
+<div class="pic">${c.photo?`<img src="${esc(c.photo)}">`:''}</div><div class="fx">${c.fx.when!=='なし'?`<b>✨${esc(c.fx.name||'特殊効果')}</b><br>${esc(c.fx.text||`${c.fx.when}、${c.fx.who}に${c.fx.what} ${c.fx.value}`)}`:''}${c.sleep?' 💤眠り':''}${c.poison?' ☠毒':''}</div>
+${c.moves.slice(0,2).map(m=>`<div class="mv"><span>${mark(m.cost)} ${esc(m.name)}</span><span>${m.pow+(c.boost||0)}</span></div>`).join('')}
+${c.sp.kind!=='なし'?`<div class="mv sp"><span>${c.sp.kind==='耐性'?'常時':mark(c.sp.cost)} ★${esc(c.sp.name||'専用技')}</span></div>`:''}
+<div class="wk">弱点 ${esc(c.weak.join('・')||'なし')}</div>
+<div class="at">${[c.gender,c.vibe,c.club,c.stream].map((a,i)=>`<i style="color:${['#2563c9','#c2571a','#1c7a4a','#6b2fa0'][i]}">${esc(a[0])}</i>`).join('')}</div></div>`;
+const TERMS={コスト:'カードを出す、技を使うときに払う。自分の番ごとに回復し、上限が1ずつ増える。',HP:'0になると場からなくなる。',弱点:'弱点の科目の技、または弱点の属性を持つキャラからの攻撃はダメージが増える。',特殊効果:'決まったタイミングで自動で発動する。',追加ダメージ:'技とは別のダメージを与える専用技。',眠り:'次の番は行動できない。',毒:'持ち主の番が来るたびHPが1減る。',盤面変化:'場のイベントを切り替える。',耐性:'指定の科目や属性からのダメージが半分になる。常に有効。'};
+function show(i){const{c,act,label}=V[i],p=c.sp||{kind:'なし'},keys=[];if(c.type)keys.push(c.type==='trap'?'トラップ':'アイテム');else{if(c.fx.when!=='なし')keys.push('特殊効果');if(p.kind==='状態付与')keys.push(p.arg);else if(p.kind!=='なし')keys.push(p.kind);if(c.sleep)keys.push('眠り');if(c.poison)keys.push('毒')}
+ const T={...TERMS,アイテム:'使うとすぐ効果が出て、墓地に置かれる。',トラップ:'伏せておき、条件を満たすと自動で発動する。'};
+ $('#ov').innerHTML=`<div class="mid">${face(c)}<p>${label?btn(label,act?`hide();${act}`:'',!act):''}${btn('閉じる','hide()')}</p></div><div class="l">${p.kind!=='なし'?`<h3>専用技</h3><p><b>★${esc(p.name)}</b><br>${esc(spText(p))}</p>`:''}<h3>用語</h3>${keys.map(k=>`<p><b>${esc(k)}</b><br>${TERMS[k]||T[k]||''}</p>`).join('')}</div>
+ <div><h3>${c.type?'カード':'キャラ'}説明</h3><p>${esc(c.desc||'まだ説明がありません。')}</p>${(c.moves||[]).slice(2).map(m=>`<p>${mark(m.cost)} ${esc(m.name)} ${m.pow}</p>`).join('')}</div>`;$('#ov').hidden=false}
+const hide=()=>$('#ov').hidden=true;
+
+// 対戦
+let Q=0,pend=null;
+function anim(t,k=''){const d=document.createElement('div');d.className='an '+k;d.textContent=t;d.style.animationDelay=Q*.6+'s';Q++;document.body.append(d);d.onanimationend=()=>{d.remove();Q=Math.max(0,Q-1)}}
+const count=p=>Object.entries(D.decks[p]).reduce((s,[id,n])=>s+(D.cards.some(c=>c.id===id)?n:0),0);
+function draw(p,n=1){while(n--){if(p.deck.length)p.hand.push(p.deck.pop());else p.hp-=2}}
+function start(){if([0,1].some(p=>count(p)!==40))return alert('2人ともデッキを40枚にしてください');
+ G={turn:0,n:1,event:null,log:'',ps:[0,1].map(i=>{const deck=shuffle(Object.entries(D.decks[i]).flatMap(([id,n])=>{const c=D.cards.find(c=>c.id===id);return c?Array.from({length:n},()=>structuredClone(c)):[]}));const p={grave:[],traps:[],t:0,mana:0,hp:R().hp,deck,hand:[],field:[]};draw(p,R().hand);return p})};begin();anim('対戦開始！');anim('手札を配りました')}
+const me=()=>G.ps[G.turn],foe=()=>G.ps[1-G.turn];
+function begin(){sel=null;pend=null;G.played=0;const p=me();p.t++;p.mana=Math.max(0,Math.min(R().maxCost,p.t)-(p.drain||0));p.drain=0;draw(p);me().field.forEach(c=>{c.ready=!c.sleep;c.sleep=0;if(c.poison)c.cur--;if(c.cur>0)effect(c,'自分の番の始め')});clean();
+ view(`<h2>プレイヤー${G.turn+1}の番</h2><p>端末を渡してください。</p>${btn('手札を見る',"board();anim('ドロー！')")}`);if(over())return}
+function effect(c,when){const f=c.fx;if(f.when!==when)return;const v=+f.value;
+ if(f.what==='カードを引く')return draw(me(),v);
+ if(f.who.endsWith('プレイヤー')){const p=f.who[0]==='自'?me():foe();p.hp+=f.what==='回復'?v:f.what==='ダメージ'?-v:0;return}
+ let t=f.who==='自分'?[c]:f.who==='味方全員'?me().field:foe().field;t=t.filter(x=>has(x,f.filter));
+ if(f.who==='相手1体')t=shuffle([...t]).slice(0,1);
+ t.forEach(x=>{if(f.what==='回復')x.cur=Math.min(x.hp,x.cur+v);else if(f.what==='ダメージ')x.cur-=v;else x.boost=(x.boost||0)+v})}
+function clean(){G.ps.forEach(p=>p.field=p.field.filter(c=>{if(c.cur>0)return true;p.grave.push(c);anim(c.name+' が墓地へ','die');return false}))}
+function apply(x,t,by,foeP){const v=x.value*(x.grave?by.grave.length:1),e=x.eff;
+ if(e==='ドロー')draw(by,v);else if(e==='敵のコストを削る'){if(foeP===me())foeP.mana=Math.max(0,foeP.mana-v);else foeP.drain=(foeP.drain||0)+v}
+ else if(!t)return;else if(e==='攻撃アップ'){if(x.arg)(t.up=t.up||{})[x.arg]=(t.up[x.arg]||0)+v;else t.boost=(t.boost||0)+v}
+ else if(e==='攻撃倍率')t.mult=v;else if(e==='被ダメージ軽減')t.guard=(t.guard||0)+v;else if(e==='回復')t.cur=Math.min(t.hp,t.cur+v);else if(e==='属性無効')t.block=x.arg;
+ else if(e==='敵にダメージ')t.cur-=v;else if(e==='敵を破壊'&&(!x.arg||has(t,x.arg))&&t.cur<=v)t.cur=0}
+function trap(when,card){const o=foe(),i=o.traps.findIndex(x=>x.trig===when);if(i<0)return;const x=o.traps.splice(i,1)[0];anim('トラップ発動：'+x.name,'atk');apply(x,card,o,me());o.grave.push(x);clean()}
+function useItem(i,t){const p=me(),x=p.hand[i];if(x.cost>p.mana)return;const enemy=x.eff.startsWith('敵');p.mana-=x.cost;p.hand.splice(i,1);apply(x,t<0?null:(enemy?foe():p).field[t],p,foe());p.grave.push(x);pend=null;anim(x.name);clean();if(!over())board()}
+function over(){const l=G.ps.map(p=>p.hp<=0);if(!l[0]&&!l[1])return false;view(`<h2>${l[0]&&l[1]?'引き分け':`プレイヤー${l[0]?2:1}の勝ち`}</h2>${btn('もう一度','start()')}`);return true}
+function play(i){const p=me(),c=p.hand[i];
+ if(c.type){if(c.cost>p.mana)return;if(c.type==='trap'){p.mana-=c.cost;p.traps.push(...p.hand.splice(i,1));return board()}
+  if(['ドロー','敵のコストを削る'].includes(c.eff))return useItem(i,-1);pend=i;return board()}if(G.played>=R().plays||p.field.length>=R().field||c.cost>p.mana)return;p.mana-=c.cost;p.hand.splice(i,1);G.played++;
+ const many=new Set(c.moves.map(m=>m.sub)).size>=R().many;c.cur=Math.max(1,c.hp-(many?R().penalty:0));c.ready=false;p.field.push(c);effect(c,'出したとき');trap(TRIG[0],c);clean();if(!over())board()}
+function power(c,m){const e=G.event;return (m.pow+(c.boost||0)+(c.up?.[m.sub]||0)+(e&&has(c,e.cond)&&(!SUBJ.includes(e.cond)||e.cond===m.sub)?e.atk:0))*(c.mult||1)}
+function use(){const c=me().field[sel],m=c.moves[$('#mv').value];if(m.cost>me().mana){alert('コストが足りません');return}me().mana-=m.cost;c.ready=false;return[c,m]}
+function hurt(t,v,a,sub){const hit=w=>w===sub||(!SUBJ.includes(w)&&has(a,w));if(t.weak.some(hit))v=Math.ceil(v*R().weak);if(t.sp.kind==='耐性'&&hit(t.sp.arg))v=Math.ceil(v/2);if(t.block&&has(a,t.block))v=0;v=Math.max(0,v-(t.guard||0));t.cur-=v;return v}
+function attack(target){const u=use();if(!u)return;const[c,m]=u;effect(c,'攻撃するとき');anim(m.name+'！','atk');trap(TRIG[1],c);if(c.cur<=0){sel=null;if(!over())board();return}let v=power(c,m);
+ if(target<0)foe().hp-=v;else v=hurt(foe().field[target],v,c,m.sub);G.log=`${c.name}の${m.name}！ ${v}ダメージ`;sel=null;clean();if(!over())board()}
+function special(t){const c=me().field[sel],p=c.sp;if(p.cost>me().mana)return alert('コストが足りません');me().mana-=p.cost;c.ready=false;const x=foe().field[t];
+ if(p.kind==='追加ダメージ')hurt(x,p.value,c,'');else if(p.kind==='状態付与')x[p.arg==='毒'?'poison':'sleep']=1;else G.event=D.events.find(e=>e.name===p.arg)||G.event;
+ G.log=`${c.name}の専用技「${p.name}」！`;sel=null;clean();if(!over())board()}
+function heal(i){const u=use();if(!u)return;const[c,m]=u,v=power(c,m);
+ if(i<0)me().hp=Math.min(R().hp,me().hp+v);else{const t=me().field[i];t.cur=Math.min(t.hp,t.cur+v)}G.log=`${c.name}の${m.name}！ ${v}回復`;sel=null;board()}
+function end(){G.turn=1-G.turn;G.n++;
+ if(D.events.length&&(G.n-1)%R().every===0){const e=G.event=D.events[Math.random()*D.events.length|0];G.log='イベント発生：'+e.name;
+  G.ps.forEach(p=>p.field.forEach(c=>{if(has(c,e.cond))c.cur=Math.min(c.hp,c.cur+e.hp)}));clean()}
+ begin()}
+function board(){const p=me(),o=foe(),a=p.field[sel];let act='';
+ if(a){const p2=a.sp,l=`${mark(p2.cost)} ★${esc(p2.name)}`;act=(p2.kind==='盤面変化'?btn(l,'special()'):['追加ダメージ','状態付与'].includes(p2.kind)?o.field.map((c,i)=>btn(`${l}→${esc(c.name)}`,`special(${i})`)).join(''):'')+`<p>技 <select id="mv">${a.moves.map((m,i)=>`<option value="${i}">${esc(`${mark(m.cost)} ${m.name}（${m.sub} ${m.pow}）`)}</option>`).join('')}</select></p>`+(a.role==='回復'?btn('自分を回復','heal(-1)')+p.field.map((c,i)=>btn(esc(c.name)+'を回復',`heal(${i})`)).join(''):o.field.length?o.field.map((c,i)=>btn(esc(c.name)+'を攻撃',`attack(${i})`)).join(''):btn('相手プレイヤーを攻撃','attack(-1)'))}
+ const pile=n=>`<div class="back pile">${n}</div>`,yard=q=>q.grave.length?`<div onclick="show(${V.push({c:q.grave.at(-1),act:'',label:''})-1})" class="pile back" style="background:#fdf6dc;color:#18261f;font-size:10px;text-align:center">墓地${q.grave.length}<br>${esc(q.grave.at(-1).name)}</div>`:'<span></span>';
+ if(pend!==null){const x=p.hand[pend],T=(x.eff.startsWith('敵')?o:p).field;act=`<p>${esc(x.name)}の対象</p>`+T.map((c,i)=>btn(esc(c.name),`useItem(${pend},${i})`)).join('')+btn('やめる','pend=null;board()')}
+ view(`<p>${esc(G.log)}<br>イベント：${G.event?esc(`${G.event.name}（${G.event.cond} 攻撃+${G.event.atk} HP${G.event.hp}）`):'なし'}</p>
+ <div class="side">${pile(o.deck.length)}<div class="row">${o.hand.map(()=>'<div class="back"></div>').join('')}</div>${yard(o)}</div><p align="center">相手 HP ${o.hp}</p>
+ <div class="row field">${o.field.map(c=>face(c)).join('')}</div><div class="row field">${p.field.map((c,i)=>face(c,c.ready?`sel=${i};board()`:'',sel===i?'sel':'',c.ready?'このカードで行動':'この番は行動できません')).join('')}</div>${act}
+ <p align="center">プレイヤー${G.turn+1}　HP ${p.hp}</p>
+ <div class="side"><div class="back pile" style="background:#2563c9">${p.mana}/${Math.min(R().maxCost,p.t)}</div><div class="row hand">${p.hand.map((c,i)=>face(c,(c.type||G.played<R().plays&&p.field.length<R().field)&&c.cost<=p.mana?`play(${i})`:'','',c.cost>p.mana?'コストが足りません':c.type==='trap'?'伏せる':c.type?'使う':'場に出す')).join('')}</div><div>${pile(p.deck.length)}${yard(p)}</div></div>${p.traps.length?`<p>伏せ中：${p.traps.map(x=>esc(x.name)).join('、')}</p>`:''}${btn('番を終える','end()')}`)}
+
+// 共有（Firebase Realtime Database）
+const url=p=>`${D.share.db.replace(/\/+$/,'')}/g/${encodeURIComponent(D.share.key)}/cards${p}.json`;
+async function api(p,method='GET',body){const r=await fetch(url(p),{method,body:body&&JSON.stringify(body)});if(!r.ok)throw 0;return r.json()}
+async function sync(){if(!D.share)return;try{const first=!(await api(''));if(first)D.cards.forEach(c=>D.dirty[c.id]=1);
+ for(const id in D.dirty){const c=D.cards.find(c=>c.id===id);await api('/'+id,c?'PUT':'DELETE',c);delete D.dirty[id]}
+ D.cards=Object.values(await api('')||{}).map(norm);save();$('#net').textContent='共有カードを更新しました'}catch(e){$('#net').textContent='共有できませんでした。設定と通信を確認してください'}}
+function connect(){const db=$('#db').value.trim(),key=$('#key').value.trim();if(!db.startsWith('https://')||key.length<20||/[.#$\[\]\/]/.test(key))return alert('URLと、20文字以上の合言葉（記号 . # $ [ ] / は不可）を入れてください');D.share={db,key};save();sync()}
+
+// カード編集
+function cards(){view(`<h2>カード</h2>${btn('キャラを作る','edit()')+btn('アイテム・トラップを作る','editItem()')}<div class="row">${D.cards.map((c,i)=>face(c,`edit(${i})`,'','編集する')).join('')}</div>`)}
+let E;
+function editItem(i){E={i,c:structuredClone(D.cards[i]||item('i'+Date.now(),'','item',1,'回復',3))};const c=E.c,sl=(l,k,a,v)=>`<label>${l} <select id="${k}">${opts(a,v)}</select></label>`,inp=(l,k,v)=>`<label>${l} <input id="${k}" value="${esc(v)}"></label>`;
+ view(`<h2>アイテム・トラップ編集</h2>${inp('名前','name',c.name)}${sl('種類','type',['item','trap'],c.type)}${inp('コスト','cost',c.cost)}${sl('効果（トラップは相手のカードが対象）','eff',IT,c.eff)}${inp('数値（破壊はこのHP以下）','value',c.value)}${sl('科目・属性（空欄は指定なし）','arg',['',...SUBJ,...ATTR],c.arg)}${sl('発動条件（トラップ）','trig',TRIG,c.trig)}<label><input type="checkbox" id="gr" ${c.grave?'checked':''}>数値に墓地の枚数を掛ける</label>${inp('説明','desc',c.desc)}<label>写真 <input type="file" accept="image/*" onchange="photo(this)"></label>${btn('保存','keepItem()')}${btn('削除','del()',i===undefined)}`)}
+function keepItem(){const c=E.c;['name','type','eff','arg','trig','desc'].forEach(k=>c[k]=$('#'+k).value.trim());c.cost=Math.max(0,+$('#cost').value||0);c.value=+$('#value').value||0;c.grave=$('#gr').checked;if(!c.name)return alert('名前を入れてください');D.cards[E.i??D.cards.length]=c;D.dirty[c.id]=1;save();cards();sync()}
+function edit(i){if(D.cards[i]?.type)return editItem(i);E={i,c:structuredClone(D.cards[i]||norm(mk('c'+Date.now(),'','男子','陰キャ','帰宅部','文系','攻撃',10,{国語:3},'数学')))};form()}
+function form(){const c=E.c,f=c.fx;
+ const sl=(l,k,a,v=c[k])=>`<label>${l} <select id="${k}">${opts(a,v)}</select></label>`,inp=(l,k,v)=>`<label>${l} <input id="${k}" value="${esc(v)}"></label>`;
+ view(`<h2>カード編集</h2>${inp('名前','name',c.name)}${inp('コスト','cost',c.cost)}${inp('HP','hp',c.hp)}${sl('役割','role',['攻撃','回復'])}${sl('種類','kind',['生徒','先生'])}${sl('性別','gender',['男子','女子','その他'])}${sl('タイプ','vibe',['陰キャ','陽キャ'])}${sl('部活','club',['運動部','文化部','帰宅部'])}${sl('文理','stream',['文系','理系'])}<h3>弱点（複数可）</h3>${[...SUBJ,...ATTR].map(w=>`<label style="display:inline-block;margin-right:8px"><input type="checkbox" name="wk" value="${w}" ${c.weak.includes(w)?'checked':''}>${w}</label>`).join('')}<label>キャラ説明 <input id="desc" size="30" value="${esc(c.desc)}"></label>
+ <h3>専用技</h3>${sl('種類','skind',SP,c.sp.kind)}${inp('技の名前','sname',c.sp.name)}${inp('コスト','scost',c.sp.cost)}${inp('ダメージ量（追加ダメージ）','svalue',c.sp.value)}${sl('対象（状態・イベント・耐性の相手）','sarg',['眠り','毒',...D.events.map(e=>e.name),...SUBJ,...ATTR],c.sp.arg)}${inp('説明文（空欄は自動）','stext',c.sp.text)}
+ <h3>技（名前・科目・威力・コスト。2つが基本）</h3>${c.moves.map((m,n)=>`<div><input id="mn${n}" size="10" placeholder="技の名前" value="${esc(m.name)}"><select id="ms${n}">${opts(SUBJ,m.sub)}</select><input id="mp${n}" size="2" value="${m.pow}"><input id="mc${n}" size="2" value="${m.cost}"></div>`).join('')}${btn('技を追加',"read();E.c.moves.push({name:'',sub:'国語',pow:1,cost:1});form()")}
+ <h3>特殊効果</h3>${inp('効果の名前','fname',f.name)}${inp('説明文','ftext',f.text)}${sl('いつ','when',WHEN,f.when)}${sl('誰に','who',WHO,f.who)}${sl('何を','what',WHAT,f.what)}${inp('どれだけ','value',f.value)}${inp('対象の属性（空欄は全部）','filter',f.filter)}
+ <label>写真 <input type="file" accept="image/*" onchange="photo(this)"></label>${btn('保存','keep()')}${btn('削除','del()',E.i===undefined)}`)}
+async function photo(el){const b=await createImageBitmap(el.files[0]),k=Math.min(1,240/b.width),v=document.createElement('canvas');v.width=b.width*k;v.height=b.height*k;v.getContext('2d').drawImage(b,0,0,v.width,v.height);E.c.photo=v.toDataURL('image/jpeg',.7)}
+function read(){const c=E.c,g=k=>$('#'+k).value.trim();['name','kind','gender','vibe','club','stream','role','desc'].forEach(k=>c[k]=g(k));c.cost=Math.max(0,+g('cost')||0);c.hp=+g('hp')||1;
+ c.moves=c.moves.map((m,n)=>({name:g('mn'+n),sub:g('ms'+n),pow:+g('mp'+n)||0,cost:Math.max(0,+g('mc'+n)||0)}));
+ ['when','who','what','filter'].forEach(k=>c.fx[k]=g(k));c.fx.name=g('fname');c.fx.text=g('ftext');c.fx.value=+g('value')||0;c.weak=[...document.querySelectorAll('[name=wk]:checked')].map(x=>x.value);
+ c.sp={kind:g('skind'),name:g('sname'),cost:Math.max(0,+g('scost')||0),value:+g('svalue')||0,arg:g('sarg'),text:g('stext')}}
+function keep(){read();const c=E.c,p=c.sp,ok={状態付与:['眠り','毒'],盤面変化:D.events.map(e=>e.name),耐性:[...SUBJ,...ATTR]}[p.kind];if(ok&&!ok.includes(p.arg))return alert('専用技の「対象」を、種類に合うものにしてください');c.moves=c.moves.filter(m=>m.name);if(!c.name||!c.moves.length)return alert('カード名と、技を1つ以上入れてください');
+ D.cards[E.i??D.cards.length]=c;D.dirty[c.id]=1;save();cards();sync()}
+function del(){if(confirm(D.share?'全員のカードから削除されます。よいですか？':'削除しますか？')){D.dirty[D.cards[E.i].id]=1;D.cards.splice(E.i,1);save();cards();sync()}}
+
+// デッキ
+function deck(p=0){view(`<h2>デッキ</h2>${btn('プレイヤー1','deck(0)')}${btn('プレイヤー2','deck(1)')}<h3>プレイヤー${p+1}：${count(p)} / 40枚（同じカードは${R().copies}枚まで）</h3>${D.cards.map(c=>`<label><input type="number" min="0" max="${R().copies}" value="${D.decks[p][c.id]||0}" onchange="D.decks[${p}]['${esc(c.id)}']=Math.max(0,Math.min(R().copies,Math.floor(+this.value)));save();deck(${p})"> ${esc(c.name)}</label>`).join('')}`)}
+
+// 設定
+const NAMES={hp:'プレイヤーHP',hand:'最初の手札',field:'場の上限',plays:'1番に出せる枚数',every:'何番ごとにイベント',weak:'弱点の倍率',many:'HPが減り始める科目数',penalty:'減るHP',copies:'同じカードの上限',maxCost:'コストの上限'};
+function settings(){view(`<h2>ルール</h2>${Object.entries(NAMES).map(([k,n])=>`<label>${n} <input type="number" step="any" value="${R()[k]}" onchange="R()['${k}']=Math.max(${k==='every'?1:0},+this.value);save()"></label>`).join('')}
+ <h2>イベント</h2><p>名前／対象（全員・属性・科目）／攻撃+／HP増減</p>${D.events.map((e,i)=>`<div>${['name','cond','atk','hp'].map(k=>`<input size="${k==='name'?10:4}" value="${esc(e[k])}" onchange="D.events[${i}].${k}=${k==='atk'||k==='hp'?'+this.value':'this.value'};save()">`).join('')}${btn('削除',`D.events.splice(${i},1);save();settings()`)}</div>`).join('')}${btn('イベントを追加',"D.events.push(ev('新イベント','全員'));save();settings()")}
+ <h2>カードの共有</h2><label>データベースURL <input id="db" value="${esc(D.share?.db||'')}"></label><label>合言葉 <input id="key" value="${esc(D.share?.key||'')}"></label>${btn('接続して同期','connect()')}<h2>データ</h2>${btn('ファイルに書き出す','out()')}<label>読み込む <input type="file" accept=".json" onchange="load(this)"></label>`)}
+function out(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='classbattle-data.json';a.click()}
+async function load(el){try{const d=JSON.parse(await el.files[0].text());if(!d.rules||!d.cards||!d.decks||!d.events)throw 0;D=d;D.cards.forEach(norm);D.dirty=D.dirty||{};D.rules={...DEF.rules,...D.rules};save();alert('読み込みました')}catch(e){alert('このゲームのデータファイルを選んでください')}}
+const home=()=>view(`<h1>クラスバトル</h1><p>1台を交互に回して遊びます。</p>${btn('対戦を始める','start()')}${G?btn('対戦に戻る','board()'):''}`);
+$('#nav').innerHTML=btn('ホーム','home()')+btn('カード','cards()')+btn('デッキ','deck()')+btn('設定','settings()');home();sync();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>
