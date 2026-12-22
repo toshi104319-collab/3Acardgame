@@ -88,11 +88,11 @@ let Q=0,pend=null;
 function anim(t,k=''){const d=document.createElement('div');d.className='an '+k;d.textContent=t;d.style.animationDelay=Q*.6+'s';Q++;document.body.append(d);d.onanimationend=()=>{d.remove();Q=Math.max(0,Q-1)}}
 const count=p=>Object.entries(D.decks[p]).reduce((s,[id,n])=>s+(D.cards.some(c=>c.id===id)?n:0),0);
 function draw(p,n=1){while(n--){if(p.deck.length)p.hand.push(p.deck.pop());else p.hp-=2}}
-function start(){if([0,1].some(p=>count(p)!==40))return alert('2人ともデッキを40枚にしてください');
- G={turn:0,n:1,event:null,log:'',ps:[0,1].map(i=>{const deck=shuffle(Object.entries(D.decks[i]).flatMap(([id,n])=>{const c=D.cards.find(c=>c.id===id);return c?Array.from({length:n},()=>structuredClone(c)):[]}));const p={grave:[],traps:[],t:0,mana:0,hp:R().hp,deck,hand:[],field:[]};draw(p,R().hand);return p})};begin();anim('対戦開始！');anim('手札を配りました')}
+function start(on){if([0,1].some(p=>count(p)!==40))return alert('2人ともデッキを40枚にしてください');
+ G={online:on===true,turn:0,n:1,event:null,log:'',ps:[0,1].map(i=>{const deck=shuffle(Object.entries(D.decks[i]).flatMap(([id,n])=>{const c=D.cards.find(c=>c.id===id);return c?Array.from({length:n},()=>structuredClone(c)):[]}));const p={grave:[],traps:[],t:0,mana:0,hp:R().hp,deck,hand:[],field:[]};draw(p,R().hand);return p})};begin();anim('対戦開始！');anim('手札を配りました')}
 const me=()=>G.ps[G.turn],foe=()=>G.ps[1-G.turn];
 function begin(){sel=null;pend=null;G.played=0;const p=me();p.t++;p.mana=Math.max(0,Math.min(R().maxCost,p.t)-(p.drain||0));p.drain=0;draw(p);me().field.forEach(c=>{c.ready=!c.sleep;c.sleep=0;if(c.poison)c.cur--;if(c.cur>0)effect(c,'自分の番の始め')});clean();
- view(`<h2>プレイヤー${G.turn+1}の番</h2><p>端末を渡してください。</p>${btn('手札を見る',"board();anim('ドロー！')")}`);if(over())return}
+ if(G.online){if(!over())board();return}view(`<h2>プレイヤー${G.turn+1}の番</h2><p>端末を渡してください。</p>${btn('手札を見る',"board();anim('ドロー！')")}`);if(over())return}
 function effect(c,when){const f=c.fx;if(f.when!==when)return;const v=+f.value;
  if(f.what==='カードを引く')return draw(me(),v);
  if(f.who.endsWith('プレイヤー')){const p=f.who[0]==='自'?me():foe();p.hp+=f.what==='回復'?v:f.what==='ダメージ'?-v:0;return}
@@ -107,7 +107,7 @@ function apply(x,t,by,foeP){const v=x.value*(x.grave?by.grave.length:1),e=x.eff;
  else if(e==='敵にダメージ')t.cur-=v;else if(e==='敵を破壊'&&(!x.arg||has(t,x.arg))&&t.cur<=v)t.cur=0}
 function trap(when,card){const o=foe(),i=o.traps.findIndex(x=>x.trig===when);if(i<0)return;const x=o.traps.splice(i,1)[0];anim('トラップ発動：'+x.name,'atk');apply(x,card,o,me());o.grave.push(x);clean()}
 function useItem(i,t){const p=me(),x=p.hand[i];if(x.cost>p.mana)return;const enemy=x.eff.startsWith('敵');p.mana-=x.cost;p.hand.splice(i,1);apply(x,t<0?null:(enemy?foe():p).field[t],p,foe());p.grave.push(x);pend=null;anim(x.name);clean();if(!over())board()}
-function over(){const l=G.ps.map(p=>p.hp<=0);if(!l[0]&&!l[1])return false;view(`<h2>${l[0]&&l[1]?'引き分け':`プレイヤー${l[0]?2:1}の勝ち`}</h2>${btn('もう一度','start()')}`);return true}
+function over(){const l=G.ps.map(p=>p.hp<=0);if(!l[0]&&!l[1])return false;push();view(`<h2>${l[0]&&l[1]?'引き分け':`プレイヤー${l[0]?2:1}の勝ち`}</h2>${(G.online?btn('部屋に戻る','lobby()'):btn('もう一度','start()'))}`);return true}
 function play(i){const p=me(),c=p.hand[i];
  if(c.type){if(c.cost>p.mana)return;if(c.type==='trap'){p.mana-=c.cost;p.traps.push(...p.hand.splice(i,1));return board()}
   if(['ドロー','敵のコストを削る'].includes(c.eff))return useItem(i,-1);pend=i;return board()}if(G.played>=R().plays||p.field.length>=R().field||c.cost>p.mana)return;p.mana-=c.cost;p.hand.splice(i,1);G.played++;
@@ -126,24 +126,53 @@ function end(){G.turn=1-G.turn;G.n++;
  if(D.events.length&&(G.n-1)%R().every===0){const e=G.event=D.events[Math.random()*D.events.length|0];G.log='イベント発生：'+e.name;
   G.ps.forEach(p=>p.field.forEach(c=>{if(has(c,e.cond))c.cur=Math.min(c.hp,c.cur+e.hp)}));clean()}
  begin()}
-function board(){const p=me(),o=foe(),a=p.field[sel];let act='';
+function board(){push();const s=G.online?seat():G.turn,spec=s<0,v=spec?0:s,mine=!G.online||s===G.turn,p=G.ps[v],o=G.ps[1-v],a=mine?p.field[sel]:null;let act='';
  if(a){const p2=a.sp,l=`${mark(p2.cost)} ★${esc(p2.name)}`;act=(p2.kind==='盤面変化'?btn(l,'special()'):['追加ダメージ','状態付与'].includes(p2.kind)?o.field.map((c,i)=>btn(`${l}→${esc(c.name)}`,`special(${i})`)).join(''):'')+`<p>技 <select id="mv">${a.moves.map((m,i)=>`<option value="${i}">${esc(`${mark(m.cost)} ${m.name}（${m.sub} ${m.pow}）`)}</option>`).join('')}</select></p>`+(a.role==='回復'?btn('自分を回復','heal(-1)')+p.field.map((c,i)=>btn(esc(c.name)+'を回復',`heal(${i})`)).join(''):o.field.length?o.field.map((c,i)=>btn(esc(c.name)+'を攻撃',`attack(${i})`)).join(''):btn('相手プレイヤーを攻撃','attack(-1)'))}
  const pile=n=>`<div class="back pile">${n}</div>`,yard=q=>q.grave.length?`<div onclick="show(${V.push({c:q.grave.at(-1),act:'',label:''})-1})" class="pile back" style="background:#fdf6dc;color:#18261f;font-size:10px;text-align:center">墓地${q.grave.length}<br>${esc(q.grave.at(-1).name)}</div>`:'<span></span>';
- if(pend!==null){const x=p.hand[pend],T=(x.eff.startsWith('敵')?o:p).field;act=`<p>${esc(x.name)}の対象</p>`+T.map((c,i)=>btn(esc(c.name),`useItem(${pend},${i})`)).join('')+btn('やめる','pend=null;board()')}
+ if(mine&&pend!==null){const x=p.hand[pend],T=(x.eff.startsWith('敵')?o:p).field;act=`<p>${esc(x.name)}の対象</p>`+T.map((c,i)=>btn(esc(c.name),`useItem(${pend},${i})`)).join('')+btn('やめる','pend=null;board()')}
  view(`<p>${esc(G.log)}<br>イベント：${G.event?esc(`${G.event.name}（${G.event.cond} 攻撃+${G.event.atk} HP${G.event.hp}）`):'なし'}</p>
- <div class="side">${pile(o.deck.length)}<div class="row">${o.hand.map(()=>'<div class="back"></div>').join('')}</div>${yard(o)}</div><p align="center">相手 HP ${o.hp}</p>
- <div class="row field">${o.field.map(c=>face(c)).join('')}</div><div class="row field">${p.field.map((c,i)=>face(c,c.ready?`sel=${i};board()`:'',sel===i?'sel':'',c.ready?'このカードで行動':'この番は行動できません')).join('')}</div>${act}
- <p align="center">プレイヤー${G.turn+1}　HP ${p.hp}</p>
- <div class="side"><div class="back pile" style="background:#2563c9">${p.mana}/${Math.min(R().maxCost,p.t)}</div><div class="row hand">${p.hand.map((c,i)=>face(c,(c.type||G.played<R().plays&&p.field.length<R().field)&&c.cost<=p.mana?`play(${i})`:'','',c.cost>p.mana?'コストが足りません':c.type==='trap'?'伏せる':c.type?'使う':'場に出す')).join('')}</div><div>${pile(p.deck.length)}${yard(p)}</div></div>${p.traps.length?`<p>伏せ中：${p.traps.map(x=>esc(x.name)).join('、')}</p>`:''}${btn('番を終える','end()')}`)}
+ <div class="side">${pile(o.deck.length)}<div class="row">${o.hand.map(c=>spec?face(c):'<div class="back"></div>').join('')}</div>${yard(o)}</div><p align="center">相手 HP ${o.hp}</p>
+ <div class="row field">${o.field.map(c=>face(c)).join('')}</div><div class="row field">${p.field.map((c,i)=>face(c,mine&&c.ready?`sel=${i};board()`:'',sel===i?'sel':'',!mine?'':c.ready?'このカードで行動':'この番は行動できません')).join('')}</div>${act}
+ <p align="center">プレイヤー${v+1}${spec?'（観戦中）':''}　HP ${p.hp}</p>
+ <div class="side"><div class="back pile" style="background:#2563c9">${p.mana}/${Math.min(R().maxCost,p.t)}</div><div class="row hand">${p.hand.map((c,i)=>face(c,mine&&(c.type||G.played<R().plays&&p.field.length<R().field)&&c.cost<=p.mana?`play(${i})`:'','',!mine?'':c.cost>p.mana?'コストが足りません':c.type==='trap'?'伏せる':c.type?'使う':'場に出す')).join('')}</div><div>${pile(p.deck.length)}${yard(p)}</div></div>${spec&&o.traps.length?`<p>相手の伏せ：${o.traps.map(x=>esc(x.name)).join('、')}</p>`:''}${p.traps.length?`<p>伏せ中：${p.traps.map(x=>esc(x.name)).join('、')}</p>`:''}${mine?btn('番を終える','end()'):`<p>プレイヤー${G.turn+1}の番です</p>`}${G.online?btn('部屋へ','lobby()'):''}`)}
 
-// 共有（Firebase Realtime Database）
-const url=p=>`${D.share.db.replace(/\/+$/,'')}/g/${encodeURIComponent(D.share.key)}/cards${p}.json`;
-async function api(p,method='GET',body){const r=await fetch(url(p),{method,body:body&&JSON.stringify(body)});if(!r.ok)throw 0;return r.json()}
-async function sync(){if(!D.share)return;try{const first=!(await api(''));if(first)D.cards.forEach(c=>D.dirty[c.id]=1);
- for(const id in D.dirty){const c=D.cards.find(c=>c.id===id);await api('/'+id,c?'PUT':'DELETE',c);delete D.dirty[id]}
- D.cards=Object.values(await api('')||{}).map(norm);save();$('#net').textContent='共有カードを更新しました'}catch(e){$('#net').textContent='共有できませんでした。設定と通信を確認してください'}}
-function connect(){const db=$('#db').value.trim(),key=$('#key').value.trim();if(!db.startsWith('https://')||key.length<20||/[.#$\[\]\/]/.test(key))return alert('URLと、20文字以上の合言葉（記号 . # $ [ ] / は不可）を入れてください');D.share={db,key};save();sync()}
-
+// オンライン（Firebase REST）
+const KEY='AIzaSyAWP2ZnZnEaU-WTahsxJW0D_oeTWzvd0QE',DB='https://acardgame-7480c-default-rtdb.firebaseio.com';
+let U=null,ES=null,seats={},last='';
+try{U=JSON.parse(localStorage.cbu)}catch(e){}
+const J=async(u,o)=>{const r=await fetch(u,o),d=await r.json();if(!r.ok)throw new Error(d.error?.message||d.error||r.status);return d};
+const keepU=(uid,token,ref,name)=>{U={uid,token,ref,name,exp:Date.now()+3e6};localStorage.cbu=JSON.stringify(U)};
+async function token(){if(Date.now()>U.exp){const d=await J('https://securetoken.googleapis.com/v1/token?key='+KEY,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:U.ref})});keepU(U.uid,d.id_token,d.refresh_token,U.name)}return U.token}
+const db=async(p,method='GET',body)=>J(`${DB}/${p}.json?auth=${await token()}`,{method,body:body===undefined?undefined:JSON.stringify(body)});
+const fail=e=>alert('通信に失敗しました：'+e.message);
+async function login(isNew){try{const email=$('#em').value.trim(),password=$('#pw').value,name=$('#nm').value.trim()||email.split('@')[0];
+ const d=await J(`https://identitytoolkit.googleapis.com/v1/accounts:${isNew?'signUp':'signInWithPassword'}?key=${KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+ keepU(d.localId,d.idToken,d.refreshToken,name);if(isNew)await db(`users/${U.uid}/name`,'PUT',name);else U.name=await db(`users/${U.uid}/name`)||name;localStorage.cbu=JSON.stringify(U);online()}catch(e){fail(e)}}
+async function online(){if(!U)return view(`<h2>ログイン</h2><label>メール <input id="em" type="email"></label><label>パスワード（6文字以上） <input id="pw" type="password"></label><label>表示名（登録時） <input id="nm"></label>${btn('ログイン','login()')}${btn('新規登録','login(true)')}`);
+ if(D.room)return lobby();
+ try{const r=await db(`users/${U.uid}/rooms`)||{};view(`<h2>部屋（${esc(U.name)}）</h2>${Object.entries(r).map(([id,n])=>btn(esc(n),`enter('${esc(id)}')`)).join('')}<label>新しい部屋の名前 <input id="rn"></label>${btn('部屋を作る','create()')}<label>招待コード <input id="code"></label>${btn('参加する',"enter($('#code').value.trim())")}<p>${btn('ログアウト',"U=null;localStorage.removeItem('cbu');online()")}</p>`)}catch(e){fail(e)}}
+const conf=()=>JSON.stringify({rules:D.rules,events:D.events});
+async function create(){try{const name=$('#rn').value.trim()||'部屋',id=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ await db(`rooms/${id}/members/${U.uid}`,'PUT',U.name);await db(`rooms/${id}/data`,'PUT',{name,conf:conf(),cards:Object.fromEntries(D.cards.map(c=>[c.id,JSON.stringify(c)]))});enter(id)}catch(e){fail(e)}}
+async function enter(id){if(!/^[0-9a-f]{24}$/.test(id))return alert('招待コードを確認してください');
+ try{await db(`rooms/${id}/members/${U.uid}`,'PUT',U.name);const d=await db(`rooms/${id}/data`);if(!d)throw new Error('部屋がありません');
+ await db(`users/${U.uid}/rooms/${id}`,'PUT',d.name);D.local=D.local||{cards:D.cards,rules:D.rules,events:D.events};D.room=id;D.dirty={};await sync();watch();lobby()}catch(e){fail(e)}}
+function leave(){ES?.close();Object.assign(D,D.local);delete D.local;delete D.room;D.dirty={};G=null;save();online()}
+async function sync(){if(!D.room||!U)return;const at=`rooms/${D.room}/data`;try{
+ for(const id in D.dirty){const c=D.cards.find(c=>c.id===id);await db(`${at}/cards/${id}`,c?'PUT':'DELETE',c&&JSON.stringify(c));delete D.dirty[id]}
+ const d=await db(at);D.cards=Object.values(d.cards||{}).map(x=>norm(JSON.parse(x)));const f=JSON.parse(d.conf);D.rules={...DEF.rules,...f.rules};D.events=f.events;save();$('#net').textContent='部屋のデータを読み込みました'}catch(e){$('#net').textContent='同期できませんでした：'+e.message}}
+const saveConf=()=>db(`rooms/${D.room}/data/conf`,'PUT',conf()).then(()=>alert('部屋に保存しました'),fail);
+const seat=()=>[0,1].find(i=>seats[i]?.uid===U?.uid)??-1;
+const ser=()=>JSON.stringify(G,(k,v)=>k==='photo'?undefined:v);
+function push(){if(!G?.online||!D.room)return;const x=ser();if(x!==last){last=x;db(`rooms/${D.room}/live/game`,'PUT',x).catch(fail)}}
+async function pull(){try{const d=await db(`rooms/${D.room}/live`)||{};seats=d.seats||{};const shown=$('.field')||$('#lobby');
+ if(d.game&&d.game!==last){last=d.game;G=JSON.parse(d.game,(k,v)=>{if(v&&v.id){const c=D.cards.find(c=>c.id===v.id);if(c)v.photo=c.photo}return v});sel=pend=null;if(shown){if(!over()){board();if(G.log)anim(G.log)}}}else if($('#lobby'))lobby()}catch(e){$('#net').textContent='受信できませんでした：'+e.message}}
+async function watch(){ES?.close();if(!D.room||!U)return;ES=new EventSource(`${DB}/rooms/${D.room}/live.json?auth=${await token()}`);let t;const f=()=>{clearTimeout(t);t=setTimeout(pull,200)};ES.addEventListener('put',f);ES.addEventListener('patch',f);ES.addEventListener('auth_revoked',()=>{U.exp=0;watch()})}
+function lobby(){const s=seat();view(`<div id="lobby"><h2>部屋</h2><p>招待コード：<b>${esc(D.room)}</b></p>${[0,1].map(i=>`<p>プレイヤー${i+1}：${esc(seats[i]?.name||'空席')} ${seats[i]?(i===s?btn('席を立つ',`stand(${i})`):''):btn('ここに座る',`sit(${i})`,s>=0)}</p>`).join('')}
+ <p>座る前に「デッキ」のプレイヤー1で40枚を組んでください。座らなければ観戦です。</p>${s>=0?btn('対戦を始める','begin2()',!(seats[0]&&seats[1])):''}${G?.online?btn(s<0?'観戦する':'対戦に戻る','board()'):''}<p>${btn('カードとルールを再読み込み','sync()')}${btn('部屋を出る','leave()')}</p></div>`)}
+async function sit(i){if(count(0)!==40)return alert('デッキ（プレイヤー1）を40枚にしてください');try{if(await db(`rooms/${D.room}/live/seats/${i}`))return pull();await db(`rooms/${D.room}/live/seats/${i}`,'PUT',{uid:U.uid,name:U.name,deck:JSON.stringify(D.decks[0])});pull()}catch(e){fail(e)}}
+const stand=i=>db(`rooms/${D.room}/live/seats/${i}`,'DELETE').then(pull,fail);
+async function begin2(){await sync();const mine=D.decks;D.decks=[0,1].map(i=>JSON.parse(seats[i].deck));start(true);D.decks=mine;save()}
 // カード編集
 function cards(){view(`<h2>カード</h2>${btn('キャラを作る','edit()')+btn('アイテム・トラップを作る','editItem()')}<div class="row">${D.cards.map((c,i)=>face(c,`edit(${i})`,'','編集する')).join('')}</div>`)}
 let E;
@@ -174,10 +203,10 @@ function deck(p=0){view(`<h2>デッキ</h2>${btn('プレイヤー1','deck(0)')}$
 const NAMES={hp:'プレイヤーHP',hand:'最初の手札',field:'場の上限',plays:'1番に出せる枚数',every:'何番ごとにイベント',weak:'弱点の倍率',many:'HPが減り始める科目数',penalty:'減るHP',copies:'同じカードの上限',maxCost:'コストの上限'};
 function settings(){view(`<h2>ルール</h2>${Object.entries(NAMES).map(([k,n])=>`<label>${n} <input type="number" step="any" value="${R()[k]}" onchange="R()['${k}']=Math.max(${k==='every'?1:0},+this.value);save()"></label>`).join('')}
  <h2>イベント</h2><p>名前／対象（全員・属性・科目）／攻撃+／HP増減</p>${D.events.map((e,i)=>`<div>${['name','cond','atk','hp'].map(k=>`<input size="${k==='name'?10:4}" value="${esc(e[k])}" onchange="D.events[${i}].${k}=${k==='atk'||k==='hp'?'+this.value':'this.value'};save()">`).join('')}${btn('削除',`D.events.splice(${i},1);save();settings()`)}</div>`).join('')}${btn('イベントを追加',"D.events.push(ev('新イベント','全員'));save();settings()")}
- <h2>カードの共有</h2><label>データベースURL <input id="db" value="${esc(D.share?.db||'')}"></label><label>合言葉 <input id="key" value="${esc(D.share?.key||'')}"></label>${btn('接続して同期','connect()')}<h2>データ</h2>${btn('ファイルに書き出す','out()')}<label>読み込む <input type="file" accept=".json" onchange="load(this)"></label>`)}
+ ${D.room?btn('このルールとイベントを部屋に保存','saveConf()'):''}<h2>データ</h2>${btn('ファイルに書き出す','out()')}<label>読み込む <input type="file" accept=".json" onchange="load(this)"></label>`)}
 function out(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='classbattle-data.json';a.click()}
 async function load(el){try{const d=JSON.parse(await el.files[0].text());if(!d.rules||!d.cards||!d.decks||!d.events)throw 0;D=d;D.cards.forEach(norm);D.dirty=D.dirty||{};D.rules={...DEF.rules,...D.rules};save();alert('読み込みました')}catch(e){alert('このゲームのデータファイルを選んでください')}}
 const home=()=>view(`<h1>クラスバトル</h1><p>1台を交互に回して遊びます。</p>${btn('対戦を始める','start()')}${G?btn('対戦に戻る','board()'):''}`);
-$('#nav').innerHTML=btn('ホーム','home()')+btn('カード','cards()')+btn('デッキ','deck()')+btn('設定','settings()');home();sync();
+$('#nav').innerHTML=btn('ホーム','home()')+btn('カード','cards()')+btn('デッキ','deck()')+btn('設定','settings()')+btn('オンライン','online()');home();if(D.room&&U)sync().then(()=>{watch();pull()});
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>
