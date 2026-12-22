@@ -40,6 +40,323 @@ body{background:#000}textarea{width:100%;box-sizing:border-box;font:inherit;padd
 .room{display:block;width:100%;text-align:left;margin:8px 0}.room .av{width:30px;height:30px;font-size:14px;display:inline-flex;margin-right:3px;border-width:1px}
 #crop{position:fixed;inset:0;background:#000;color:#fff;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center}#crop canvas{touch-action:none;max-width:90vw;border:2px solid #f7e58c}
 </style></head><body><nav id="nav"></nav><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
+let LANG='ja';try{LANG=localStorage.cbl||'ja'}catch(e){}
+const L=`自作カードゲーム|My Card Game|Il mio gioco di carte
+国語|Japanese|Giapponese
+数学|Math|Matematica
+英語|English|Inglese
+物理|Physics|Fisica
+化学|Chemistry|Chimica
+生物|Biology|Biologia
+地学|Earth Sci.|Sc. Terra
+世界史|World Hist.|Storia mond.
+日本史|Japan Hist.|Storia giapp.
+倫理|Ethics|Etica
+政経|Civics|Educ. civica
+地理|Geography|Geografia
+情報|IT|Informatica
+なし|None|Nessuno
+出したとき|When played|Quando giocata
+攻撃するとき|When attacking|Quando attacca
+自分の番の始め|At turn start|A inizio turno
+常時|Always|Sempre
+置き土産|Parting gift|Lascito
+自分|Self|Se stessa
+味方全員|All allies|Tutti gli alleati
+相手全員|All enemies|Tutti i nemici
+相手1体|One enemy|Un nemico
+自分プレイヤー|Your player|Il tuo giocatore
+相手プレイヤー|Enemy player|Giocatore avversario
+攻撃力アップ|Attack up|Attacco su
+回復|Heal|Cura
+ダメージ|Damage|Danno
+カードを引く|Draw cards|Pesca carte
+被ダメージ軽減|Damage reduction|Riduzione danni
+生徒|Student|Studente
+先生|Teacher|Insegnante
+男子|Boy|Ragazzo
+女子|Girl|Ragazza
+その他|Other|Altro
+陰キャ|Introvert|Introverso
+陽キャ|Extrovert|Estroverso
+運動部|Sports club|Club sportivo
+文化部|Culture club|Club culturale
+帰宅部|No club|Nessun club
+文系|Humanities|Umanistico
+理系|Science|Scientifico
+男|M|M
+女|F|F
+そ|O|A
+陰|In|In
+陽|Ex|Es
+運|Sp|Sp
+文|A|U
+帰|H|C
+理|Sc|Sc
+攻撃|Attack|Attacco
+体育祭|Sports day|Festa sportiva
+文化祭|Culture fest|Festa culturale
+修学旅行|School trip|Gita scolastica
+テスト返却|Tests returned|Consegna verifiche
+全員|Everyone|Tutti
+昼休み|Lunch break|Pausa pranzo
+理系模試|Science mock exam|Simulazione scientifica
+文系模試|Humanities mock exam|Simulazione umanistica
+眠り|Sleep|Sonno
+毒|Poison|Veleno
+追加ダメージ|Extra damage|Danno extra
+状態付与|Status effect|Stato alterato
+盤面変化|Change event|Cambia evento
+耐性|Resistance|Resistenza
+攻撃倍率|Attack multiplier|Moltiplicatore
+属性無効|Immunity|Immunità
+ドロー|Draw|Pesca
+攻撃アップ|Attack up|Attacco su
+敵を破壊|Destroy enemy|Distruggi nemico
+敵にダメージ|Damage enemy|Danneggia nemico
+敵のコストを削る|Drain enemy cost|Riduci costo nemico
+相手がカードを出したとき|When enemy plays a card|Quando l'avversario gioca
+相手が攻撃したとき|When enemy attacks|Quando l'avversario attacca
+トラップ|Trap|Trappola
+アイテム|Item|Oggetto
+⚡速攻|⚡Haste|⚡Rapidità
+速攻|Haste|Rapidità
+特殊効果|Special effect|Effetto speciale
+専用技|Signature move|Mossa speciale
+弱点|Weakness|Debolezza
+コスト|Cost|Costo
+場にいる間ずっと働き、場を離れると消える。回復・ダメージ・ドローは自分の番の始めに毎回起きる。|Works while on the field. Heal, damage and draw repeat at each of your turn starts.|Attivo finché è in campo. Cura, danno e pesca si ripetono a ogni tuo turno.
+このカードが墓地に行くときに発動する。|Triggers when this card goes to the graveyard.|Si attiva quando va al cimitero.
+場に出たターンから行動できる。|Can act the turn it is played.|Può agire nel turno in cui entra.
+カードを出す、技を使うときに払う。自分の番ごとに回復し、上限が1ずつ増える。|Paid to play cards and use moves. Refills each turn; the cap grows by 1.|Si paga per giocare e attaccare. Si ricarica ogni turno; il massimo cresce di 1.
+0になると場からなくなる。|At 0 the card leaves the field.|A 0 la carta lascia il campo.
+弱点の科目の技、または弱点の属性を持つキャラからの攻撃はダメージが増える。|Takes more damage from weak subjects or traits.|Subisce più danni da materie o tratti deboli.
+決まったタイミングで自動で発動する。|Triggers automatically.|Si attiva automaticamente.
+技とは別のダメージを与える専用技。|A move that deals separate damage.|Una mossa che infligge danni extra.
+次の番は行動できない。|Cannot act next turn.|Non può agire al turno dopo.
+持ち主の番が来るたびHPが1減る。|Loses 1 HP each owner turn.|Perde 1 HP a ogni turno del proprietario.
+場のイベントを切り替える。|Switches the current event.|Cambia l'evento in corso.
+指定の科目や属性からのダメージが半分になる。常に有効。|Halves damage from the chosen subject or trait. Always on.|Dimezza i danni dalla materia o dal tratto scelto. Sempre attiva.
+使うとすぐ効果が出て、墓地に置かれる。|Takes effect at once, then goes to the graveyard.|Effetto immediato, poi va al cimitero.
+伏せておき、条件を満たすと自動で発動する。|Set face down; triggers when its condition is met.|Coperta; si attiva quando si avvera la condizione.
+閉じる|Close|Chiudi
+承認|Approve|Approva
+却下|Reject|Rifiuta
+用語|Glossary|Glossario
+カード|Cards|Carte
+説明|Description|Descrizione
+カード説明|About this card|Descrizione carta
+キャラ説明|About this character|Descrizione personaggio
+まだ説明がありません。|No description yet.|Nessuna descrizione.
+対戦開始！|Battle start!|Inizia la sfida!
+手札を配りました|Hands dealt|Mani distribuite
+端末を渡してください。|Pass the device.|Passa il dispositivo.
+手札を見る|Show hand|Mostra la mano
+ドロー！|Draw!|Pesca!
+引き分け|Draw game|Pareggio
+部屋に戻る|Back to room|Torna alla stanza
+もう一度|Play again|Rigioca
+コストが足りません|Not enough cost|Costo insufficiente
+技|Move|Mossa
+自分を回復|Heal yourself|Cura te stesso
+相手プレイヤーを攻撃|Attack enemy player|Attacca l'avversario
+墓地|Grave|Cimitero
+やめる|Cancel|Annulla
+このカードで行動|Act with this card|Agisci con questa carta
+この番は行動できません|Cannot act this turn|Non può agire ora
+伏せる|Set|Piazza coperta
+使う|Use|Usa
+場に出す|Play|Gioca
+番を終える|End turn|Fine turno
+メール|Email|Email
+パスワード（6文字以上）|Password (6+ characters)|Password (almeno 6 caratteri)
+表示名（新規登録のとき）|Display name (sign-up)|Nome (registrazione)
+ログイン|Log in|Accedi
+新規登録|Sign up|Registrati
+ログインせずにオフラインで遊ぶ|Play offline without logging in|Gioca offline senza accedere
+設定・記録|Settings & records|Impostazioni e dati
+オンライン対戦|Online battle|Sfida online
+オフライン対戦|Offline battle|Sfida offline
+デッキ|Deck|Mazzo
+ルール|Rules|Regole
+1台を交互に回して遊びます。|Take turns on one device.|Si gioca a turno su un dispositivo.
+対戦を始める|Start battle|Inizia la sfida
+対戦に戻る|Return to battle|Torna alla sfida
+不明|Unknown|Sconosciuta
+まだ部屋がありません。|No rooms yet.|Ancora nessuna stanza.
+新しい部屋の名前|New room name|Nome nuova stanza
+部屋を追加|Add room|Aggiungi stanza
+招待コード|Invite code|Codice invito
+参加する|Join|Entra
+部屋|Room|Stanza
+招待コードを確認してください|Check the invite code|Controlla il codice
+部屋がありません|Room not found|Stanza non trovata
+部屋のデータを読み込みました|Room data loaded|Dati della stanza caricati
+部屋に保存しました|Saved to room|Salvato nella stanza
+空席|Empty|Libero
+席を立つ|Leave seat|Lascia il posto
+ここに座る|Sit here|Siediti
+座る前に「デッキ」でルールの枚数を組んでください。座らなければ観戦です。|Build a full deck before sitting. If you don't sit, you spectate.|Completa il mazzo prima di sederti. Se non ti siedi, sei spettatore.
+観戦する|Spectate|Guarda
+カードとルールを再読み込み|Reload cards and rules|Ricarica carte e regole
+部屋を出る|Leave room|Esci dalla stanza
+編集する|Edit|Modifica
+ありません。|Nothing here.|Niente qui.
+キャラを作る|Create character|Crea personaggio
+アイテム・トラップを作る|Create item / trap|Crea oggetto / trappola
+未承認カード|Pending cards|Carte in attesa
+承認カード|Approved cards|Carte approvate
+アイテム・トラップ編集|Edit item / trap|Modifica oggetto / trappola
+名前|Name|Nome
+種類|Type|Tipo
+item|Item|Oggetto
+trap|Trap|Trappola
+効果（トラップは相手のカードが対象）|Effect (traps target enemy cards)|Effetto (le trappole colpiscono il nemico)
+数値（破壊はこのHP以下）|Value (destroy: HP at most)|Valore (distruzione: HP massimi)
+科目・属性（空欄は指定なし）|Subject / trait (blank: any)|Materia / tratto (vuoto: qualsiasi)
+発動条件（トラップ）|Trigger (trap)|Condizione (trappola)
+数値に墓地の枚数を掛ける|Multiply by graveyard size|Moltiplica per le carte al cimitero
+写真|Photo|Foto
+保存|Save|Salva
+削除|Delete|Elimina
+名前を入れてください|Enter a name|Inserisci un nome
+キャラクター作成|Create character|Crea personaggio
+キャラクター編集|Edit character|Modifica personaggio
+役割|Role|Ruolo
+性別|Gender|Genere
+タイプ|Personality|Carattere
+部活|Club|Club
+文理|Track|Indirizzo
+弱点（複数可）|Weaknesses (multiple)|Debolezze (più di una)
+速攻（出したターンから行動できる）|Haste (acts the turn it is played)|Rapidità (agisce subito)
+新しい特殊効果を追加|Add a special effect|Aggiungi effetto speciale
+いつ|When|Quando
+誰に|Target|Bersaglio
+何を|Effect|Effetto
+どれだけ|Amount|Quantità
+対象の属性（空欄は全部）|Target trait (blank: all)|Tratto bersaglio (vuoto: tutti)
+効果の名前|Effect name|Nome effetto
+説明文|Description text|Testo descrittivo
+科目|Subject|Materia
+威力|Power|Potenza
+技を追加|Add move|Aggiungi mossa
+技の名前|Move name|Nome mossa
+ダメージ量（追加ダメージ）|Damage (extra damage)|Danno (danno extra)
+対象（状態・イベント・耐性の相手）|Target (status, event, resistance)|Oggetto (stato, evento, resistenza)
+説明文（空欄は自動）|Description (blank: auto)|Testo (vuoto: automatico)
+指で動かして位置を合わせます|Drag to position|Trascina per posizionare
+決定|OK|OK
+専用技の「対象」を、種類に合うものにしてください|Choose a target that matches the move type|Scegli un oggetto adatto al tipo di mossa
+カード名と、技を1つ以上入れてください|Enter a card name and at least one move|Inserisci nome e almeno una mossa
+全員のカードから削除されます。よいですか？|This deletes it for everyone. OK?|Verrà eliminata per tutti. Confermi?
+削除しますか？|Delete?|Eliminare?
+このデッキを保存|Save this deck|Salva questo mazzo
+デッキ名|Deck name|Nome mazzo
+このデッキを使う|Use this deck|Usa questo mazzo
+プレイヤーHP|Player HP|HP giocatore
+最初の手札|Starting hand|Mano iniziale
+場の上限|Field limit|Limite in campo
+1ターンに出せるキャラの枚数|Characters playable per turn|Personaggi giocabili per turno
+何番ごとにイベント|Turns between events|Turni tra gli eventi
+弱点の倍率|Weakness multiplier|Moltiplicatore debolezza
+HPが減り始める科目数|Subjects before HP penalty|Materie prima della penalità
+減るHP|HP penalty|Penalità HP
+同じカードの上限|Copies per card|Copie per carta
+コストの上限|Max cost|Costo massimo
+1デッキの枚数|Deck size|Carte nel mazzo
+カードの承認制（1で有効、0で無効）|Card approval (1 on, 0 off)|Approvazione carte (1 sì, 0 no)
+承認に必要な賛成の割合（%）|Approval percentage|Percentuale per approvare
+イベント|Events|Eventi
+名前／対象（全員・属性・科目）／攻撃+／HP増減|Name / target / attack+ / HP change|Nome / bersaglio / attacco+ / HP
+イベントを追加|Add event|Aggiungi evento
+このルールとイベントを部屋に保存|Save rules and events to room|Salva regole ed eventi nella stanza
+ルールを初期設定に戻す|Reset rules|Ripristina regole
+データ|Data|Dati
+ファイルに書き出す|Export to file|Esporta su file
+読み込む|Import|Importa
+読み込みました|Imported|Importato
+このゲームのデータファイルを選んでください|Choose a data file from this game|Scegli un file di questo gioco
+ルールとイベントを初期設定に戻しますか？|Reset rules and events?|Ripristinare regole ed eventi?
+保存できません。写真を減らしてください|Cannot save. Use fewer photos.|Impossibile salvare. Riduci le foto.
+アイコンを編集|Edit icon|Modifica icona
+アカウント名|Account name|Nome account
+名前を変更|Change name|Cambia nome
+テーマ|Theme|Tema
+ダーク|Dark|Scuro
+ライト|Light|Chiaro
+追加したカード|Added cards|Carte aggiunte
+保存したデッキ|Saved decks|Mazzi salvati
+評価|Rating|Valutazione
+利用規約|Terms of use|Termini d'uso
+ログアウト|Log out|Esci
+ログイン・新規登録|Log in / Sign up|Accedi / Registrati
+まだありません。|Nothing yet.|Ancora niente.
+星|Stars|Stelle
+ひとこと|Comment|Commento
+送る|Send|Invia
+このゲームは招待された身内だけで遊びます。|Only invited friends play this game.|Gioco riservato agli amici invitati.
+実在の人の名前や写真は、本人の了解を取ってから登録します。|Get consent before adding a real person's name or photo.|Chiedi il consenso prima di usare nomi o foto reali.
+本人から頼まれたら、そのカードはすぐに直すか削除します。|Fix or delete a card at once if the person asks.|Correggi o elimina subito una carta se richiesto.
+いやがらせや、本人が傷つく内容は書きません。|No harassment or hurtful content.|Niente molestie o contenuti offensivi.
+カードの画像、招待コード、データは外部に公開しません。|Do not share card images, invite codes or data outside.|Non diffondere immagini, codici o dati.
+ルールを変更できるのは部屋主だけです。|Only the room owner can change the rules.|Solo il proprietario può cambiare le regole.
+戻る|Back|Indietro
+ホーム|Home|Home
+記録|Records|Dati
+デッキ画面の「このデッキを保存」で追加できます。|Add one with "Save this deck" on the Deck screen.|Aggiungine uno con "Salva questo mazzo" nella schermata Mazzo.`;
+const M=new Map(L.split('\n').map(l=>{const[j,en,it]=l.split('|');return[j,{en,it}]}));
+const P=`^(相手が.+したとき)、(.+)$|$1: $2|$1: $2
+^(.+)：(.+) (\\d+)$|$1: $2 $3|$1: $2 $3
+^([^、]+) (\\d+)$|$1 $2|$1 $2
+^常時 (.+)$|Always $1|Sempre $1
+^技(\\d+)$|Move $1|Mossa $1
+^・(.+)$|・$1|・$1
+^(.+)アタック$|$1 attack|Attacco $1
+^(.+)の小テスト$|$1 quiz|Quiz di $1
+^弱点 (.+)$|Weak: $1|Debole: $1
+^(\\(?\\S\\)?) (.+)$|$1 $2|$1 $2
+^★(.+)$|★$1|★$1
+^✨(.+)$|✨$1|✨$1
+^(.+)、(.+)に(.+) (\\d+)$|$1: $3 $4 → $2|$1: $3 $4 → $2
+^丸の印：(.+)$|Icons: $1|Simboli: $1
+^賛成(\\d+)・反対(\\d+)（必要な賛成 (\\d+)）$|Yes $1 · No $2 (need $3)|Sì $1 · No $2 (servono $3)
+^プレイヤー(\\d)$|Player $1|Giocatore $1
+^プレイヤー(\\d)の番$|Player $1's turn|Turno del giocatore $1
+^プレイヤー(\\d)の番です$|Player $1's turn|Turno del giocatore $1
+^プレイヤー(\\d)の勝ち$|Player $1 wins|Vince il giocatore $1
+^プレイヤー(\\d)：(.+)$|Player $1: $2|Giocatore $1: $2
+^（観戦中）$| (spectating)| (spettatore)
+^(.+) / (\\d+)枚（同じカードは(\\d+)枚まで）$|$1 / $2 cards (max $3 copies)|$1 / $2 carte (max $3 copie)
+^HP (\\d+)　デッキ (\\d+)枚　コスト上限 (\\d+)$|HP $1 · Deck $2 · Max cost $3|HP $1 · Mazzo $2 · Costo max $3
+^作成日 (.+)$|Created $1|Creata il $1
+^イベント：(.+)$|Event: $1|Evento: $1
+^イベント発生：(.+)$|New event: $1|Nuovo evento: $1
+^(.+)（(.+) 攻撃\\+(-?\\d+) HP(-?\\d+)）$|$1 ($2 ATK+$3 HP$4)|$1 ($2 ATT+$3 HP$4)
+^(.+)の(.+)！ (\\d+)(ダメージ|回復)$|$1: $2! $3 $4|$1: $2! $3 $4
+^(.+) が墓地へ$|$1 → graveyard|$1 → cimitero
+^トラップ発動：(.+)$|Trap: $1|Trappola: $1
+^(.+)の対象$|Target for $1|Bersaglio di $1
+^(.+)を回復$|Heal $1|Cura $1
+^(.+)を攻撃$|Attack $1|Attacca $1
+^相手の伏せ：(.+)$|Enemy traps: $1|Trappole avversarie: $1
+^伏せ中：(.+)$|Set traps: $1|Trappole piazzate: $1
+^相手1体に(\\d+)ダメージ$|$1 damage to one enemy|$1 danni a un nemico
+^相手1体を(.+)にする$|Inflicts $1 on one enemy|Infligge $1 a un nemico
+^イベントを「(.+)」に変える$|Changes event to $1|Cambia evento in $1
+^(.+)からのダメージを半分にする$|Halves damage from $1|Dimezza i danni da $1
+^(通信に失敗しました|同期できませんでした|受信できませんでした)：(.+)$|Connection error: $2|Errore di connessione: $2`.split('\n').map(l=>{const a=l.split('|');return a.length>3?[new RegExp(a.slice(0,-2).join('|')),a.at(-2),a.at(-1)]:[new RegExp(a[0]),a[1],a[2]]});
+function t(s){if(LANG==='ja')return s;const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),k=m[2];if(!k)return s;let r=M.get(k)?.[LANG];
+ if(!r)for(const[re,en,it]of P){const x=k.match(re);if(x){r=(LANG==='en'?en:it).replace(/\$(\d)/g,(_,n)=>t(x[n]));break}}
+ if(!r&&/[・、｜\/　]/.test(k))r=k.split(/([・、｜\/　])/).map(p=>M.get(p)?.[LANG]||p).join('');
+ return m[1]+(r||k)+m[3]}
+function tr(n){if(n.nodeType===3){if(!['TEXTAREA','SCRIPT','STYLE'].includes(n.parentNode?.tagName)){const v=t(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}return}
+ if(n.nodeType!==1||['SCRIPT','STYLE','TEXTAREA'].includes(n.tagName))return;if(n.tagName==='OPTION'&&!n.hasAttribute('value'))n.value=n.textContent;
+ for(const a of ['placeholder','aria-label'])if(n.hasAttribute(a)){const v=t(n.getAttribute(a));if(v!==n.getAttribute(a))n.setAttribute(a,v)}n.childNodes.forEach(tr)}
+const langSel=()=>`<label>言語 / Language / Lingua <select onchange="localStorage.cbl=this.value;location.reload()">${[['ja','日本語'],['en','English'],['it','Italiano']].map(([v,n])=>`<option value="${v}" ${v===LANG?'selected':''}>${n}</option>`).join('')}</select></label>`;
+if(LANG!=='ja'){document.documentElement.lang=LANG;document.title=t(document.title);const a=alert.bind(window),c=confirm.bind(window);window.alert=m=>a(t(String(m)));window.confirm=m=>c(t(String(m)));
+ new MutationObserver(l=>l.forEach(m=>m.type==='characterData'?tr(m.target):m.addedNodes.forEach(tr))).observe(document.body,{childList:true,subtree:true,characterData:true});tr(document.body)}
+</script>
+<script>
 const SUBJ='国語,数学,英語,物理,化学,生物,地学,世界史,日本史,倫理,政経,地理,情報'.split(',');
 const WHEN=['なし','出したとき','攻撃するとき','自分の番の始め','常時','置き土産'];
 const WHO=['自分','味方全員','相手全員','相手1体','自分プレイヤー','相手プレイヤー'];
@@ -167,7 +484,7 @@ const fail=e=>alert('通信に失敗しました：'+e.message);
 async function login(isNew){try{const email=$('#em').value.trim(),password=$('#pw').value,name=$('#nm').value.trim()||email.split('@')[0];
  const d=await J(`https://identitytoolkit.googleapis.com/v1/accounts:${isNew?'signUp':'signInWithPassword'}?key=${KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
  keepU(d.localId,d.idToken,d.refreshToken,name);if(isNew)await db(`users/${U.uid}/name`,'PUT',name);else U.name=await db(`users/${U.uid}/name`)||name;U.icon=await db(`users/${U.uid}/icon`)||'';localStorage.cbu=JSON.stringify(U);home()}catch(e){fail(e)}}
-function loginView(){view(`<h1>自作カードゲーム</h1><label>メール <input id="em" type="email"></label><label>パスワード（6文字以上） <input id="pw" type="password"></label><label>表示名（新規登録のとき） <input id="nm"></label>${btn('ログイン','login()')}${btn('新規登録','login(true)')}<p>${btn('ログインせずにオフラインで遊ぶ','home()')}</p>`,null)}
+function loginView(){view(`<h1>自作カードゲーム</h1>${langSel()}<label>メール <input id="em" type="email"></label><label>パスワード（6文字以上） <input id="pw" type="password"></label><label>表示名（新規登録のとき） <input id="nm"></label>${btn('ログイン','login()')}${btn('新規登録','login(true)')}<p>${btn('ログインせずにオフラインで遊ぶ','home()')}</p>`,null)}
 function exitRoom(){ES?.close();if(G?.online)G=null;seats={};last='';if(!D.room)return;D.rd={...D.rd,[D.room]:D.decks};Object.assign(D,D.local);delete D.local;delete D.room;D.dirty={};save()}
 function logout(){exitRoom();U=null;localStorage.removeItem('cbu');loginView()}
 async function setIcon(el){try{const icon=await crop(el,160,160);if(!icon)return;await db(`users/${U.uid}/icon`,'PUT',icon);U.icon=icon;localStorage.cbu=JSON.stringify(U);account()}catch(e){fail(e)}}
@@ -178,7 +495,7 @@ const back=()=>D.room?lobby():offline();
 async function online(){if(!U)return loginView();if(D.room)return lobby();
  try{const ids=Object.keys(await db(`users/${U.uid}/rooms`)||{}),get=(id,k)=>db(`rooms/${id}/${k}`);
  const rooms=await Promise.all(ids.map(async id=>{const[name,cf,created,icons,mem]=await Promise.all(['data/name','data/conf','data/created','data/icons','members'].map(k=>get(id,k))),r={...DEF.rules,...JSON.parse(cf||'{}').rules};
- return `<button class="room" onclick="enter('${esc(id)}')"><b>${esc(name)}</b><br>HP ${+r.hp}　デッキ ${+r.deck}枚　コスト上限 ${+r.maxCost}<br>${Object.entries(mem||{}).map(([u,n])=>avatar(icons?.[u],n)).join('')}<br>作成日 ${created?new Date(created).toLocaleDateString('ja-JP'):'不明'}</button>`}));
+ return `<button class="room" onclick="enter('${esc(id)}')"><b>${esc(name)}</b><br>HP ${+r.hp}　デッキ ${+r.deck}枚　コスト上限 ${+r.maxCost}<br>${Object.entries(mem||{}).map(([u,n])=>avatar(icons?.[u],n)).join('')}<br>作成日 ${created?new Date(created).toLocaleDateString(LANG):'不明'}</button>`}));
  view(`<h2>オンライン対戦</h2>${rooms.join('')||'<p>まだ部屋がありません。</p>'}<label>新しい部屋の名前<input id="rn"></label>${btn('部屋を追加','create()')}<label>招待コード <input id="code"></label>${btn('参加する',"enter($('#code').value.trim())")}`,home)}catch(e){fail(e)}}
 const conf=()=>JSON.stringify({rules:D.rules,events:D.events});
 async function create(){try{const name=$('#rn').value.trim()||'部屋',id=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -251,7 +568,7 @@ function resetRules(){if(!confirm('ルールとイベントを初期設定に戻
 function theme(t){if(t)localStorage.cbt=t;document.body.className=localStorage.cbt||''}
 function record(c){if(D.room){c.rev=Date.now();c.pending=!!R().approve}if(E.i===undefined)c.by=U?.uid||'local';if(c.by!==(U?.uid||'local'))return;D.made={...D.made,[c.id]:c};if(U)db(`users/${U.uid}/made/${c.id}`,'PUT',JSON.stringify(c)).catch(fail)}
 async function loadMine(){if(!U)return;try{const d=await db(`users/${U.uid}`)||{};for(const x of Object.values(d.made||{})){const c=norm(JSON.parse(x));D.made={...D.made,[c.id]:c}}D.saved={...D.saved,...d.decks};save()}catch(e){fail(e)}}
-function account(){view(`<h2>設定・記録</h2>${U?`<div class="who">${avatar(U.icon,U.name)}</div><label>アイコンを編集 <input type="file" accept="image/*" onchange="setIcon(this)"></label><label>アカウント名 <input id="nn" value="${esc(U.name)}"></label>${btn('名前を変更','rename()')}`:''}<h3>テーマ</h3>${btn('ダーク',"theme('dark')")}${btn('ライト',"theme('light')")}<h3>記録</h3>${btn('追加したカード','myCards()')}${btn('保存したデッキ','myDecks()')}<h3>その他</h3>${btn('評価','review()')}${btn('利用規約','terms()')}${U?btn('ログアウト','logout()'):btn('ログイン・新規登録','loginView()')}`,home)}
+function account(){view(`<h2>設定・記録</h2>${langSel()}${U?`<div class="who">${avatar(U.icon,U.name)}</div><label>アイコンを編集 <input type="file" accept="image/*" onchange="setIcon(this)"></label><label>アカウント名 <input id="nn" value="${esc(U.name)}"></label>${btn('名前を変更','rename()')}`:''}<h3>テーマ</h3>${btn('ダーク',"theme('dark')")}${btn('ライト',"theme('light')")}<h3>記録</h3>${btn('追加したカード','myCards()')}${btn('保存したデッキ','myDecks()')}<h3>その他</h3>${btn('評価','review()')}${btn('利用規約','terms()')}${U?btn('ログアウト','logout()'):btn('ログイン・新規登録','loginView()')}`,home)}
 async function rename(){const n=$('#nn').value.trim();if(!n)return;try{await db(`users/${U.uid}/name`,'PUT',n);U.name=n;localStorage.cbu=JSON.stringify(U);account()}catch(e){fail(e)}}
 async function myCards(){await loadMine();const mine=Object.values(D.made||{}).filter(c=>c.by===(U?.uid||'local'));view(`<h2>追加したカード</h2><div class="row">${mine.map(c=>face(c)).join('')||'<p>まだありません。</p>'}</div>`,account)}
 function saveDeck(p){if(!count(p))return alert('カードを入れてください');const name=prompt('デッキの名前');if(!name)return;const k='k'+Date.now(),list=Object.entries(D.decks[p]).map(([id,n])=>[D.cards.find(c=>c.id===id)?.name,n]).filter(x=>x[0]&&x[1]),d={name,ids:JSON.stringify(D.decks[p]),list:JSON.stringify(list)};D.saved={...D.saved,[k]:d};save();if(U)db(`users/${U.uid}/decks/${k}`,'PUT',d).catch(fail);deck(p)}
