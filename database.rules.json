@@ -44,7 +44,12 @@
     "live": {
      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists()"
     },
-    ".write": "auth != null && !newData.exists() && data.child('data/owner').val() === auth.uid"
+    ".write": "auth != null && !newData.exists() && data.child('data/owner').val() === auth.uid",
+    "seen": {
+     "$u": {
+      ".write": "auth != null && root.child('rooms/'+$r+'/members/'+auth.uid).exists() && auth.uid === $u"
+     }
+    }
    }
   },
   "reviews": {
