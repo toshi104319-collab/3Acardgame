@@ -49,9 +49,28 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius
 @keyframes start{0%{opacity:0;transform:scaleY(0)}15%,80%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.2)}}
 .card{text-align:left}.card .pic{height:34%}.fx b{margin-right:.3em;white-space:nowrap}.mv .mn{flex:1;min-width:0;white-space:nowrap;overflow:hidden}.mn small{font-size:.75em}
 fieldset{border:1px solid #9bb5a8;border-radius:6px;margin:6px 0}
+.has-bg{background-size:cover;background-position:center;color:#fff;margin-inline:-10px;padding:6px 10px;min-height:90vh}.has-bg>p,.has-bg .who,.has-bg .act:not(:empty){background:#000a;color:#fff;border-radius:6px;padding-inline:6px}
+.bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.bgs i{display:block;height:120px;background:#555 center/cover;border-radius:4px}.bgs span{font-size:12px}button.on{outline:4px solid #e8553a}
 </style></head><body><nav id="nav"></nav><div id="spin" hidden></div><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
 let LANG='ja';try{LANG=localStorage.cbl||'ja'}catch(e){}
-const L=`自作カードゲーム|My Card Game|Il mio gioco di carte
+const L=`対戦の背景|Battle background|Sfondo della partita
+背景を選ぶ|Choose background|Scegli lo sfondo
+オンライン対戦（自分）|Online (you)|Online (tu)
+オフライン：プレイヤー1|Offline: Player 1|Offline: Giocatore 1
+オフライン：プレイヤー2|Offline: Player 2|Offline: Giocatore 2
+木の学習机|Wooden desk|Banco di legno
+落書きの机|Doodled desk|Banco scarabocchiato
+放課後の机|After-school desk|Banco dopo le lezioni
+教室（俯瞰）|Classroom from above|Aula dall’alto
+机を寄せた決戦場|Cleared-desk arena|Arena tra i banchi
+夜の教室|Classroom at night|Aula di notte
+黒板|Blackboard|Lavagna
+体育館|Gym|Palestra
+校庭|Schoolyard|Cortile
+プール|Pool|Piscina
+屋上の夕焼け|Rooftop sunset|Tramonto sul tetto
+保存できませんでした|Could not save|Salvataggio non riuscito
+自作カードゲーム|My Card Game|Il mio gioco di carte
 国語|Japanese|Giapponese
 数学|Math|Matematica
 英語|English|Inglese
@@ -560,6 +579,31 @@ function show(i){const{c,act,label}=V[i],p=c.sp||{kind:'なし'},keys=[];if(c.fx
  <div><h3>${c.type?'カード':'キャラ'}説明</h3><p>${esc(c.desc||'まだ説明がありません。')}</p>${(c.moves||[]).slice(2).map(m=>`<p>${mark(m.cost)} ${esc(m.name)} ${m.pow}</p>`).join('')}</div>`;$('#ov').hidden=false}
 const hide=()=>$('#ov').hidden=true;
 
+// 対戦の背景（端末に保存。オンラインはアカウントごと、オフラインはプレイヤーごと）
+const rc=(x,y,w,h,f,e='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`,ln=(d,c,w=3,f='none')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="${f}"/>`,times=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const wood=(a,b)=>rc(0,0,400,800,a)+times(26,i=>ln(`M0 ${i*31+9}q100 ${i%3*9-9} 200 0t200 ${i%2*8}`,b,i%3+1));
+const desks=(floor,top,skip=()=>0)=>rc(0,0,400,800,floor)+times(20,i=>ln(`M${i*22} 0V800`,'#0002',1))+rc(60,8,280,30,'#1f4d3a','stroke="#a98456" stroke-width="5"')+times(24,i=>{const c=i%4,r=i/4|0;if(skip(c,r))return'';const x=24+c*94,y=90+r*116;return rc(x+14,y+48,42,26,'#4a3420','rx="5"')+rc(x,y,70,46,top,'rx="4" stroke="#0005" stroke-width="3"')});
+const BG={
+d1:['木の学習机',wood('#8a5a30','#6b421f')+ln('M40 40H360','#4d2f16',14)],
+d2:['落書きの机',wood('#9a6b3d','#80552d')+ln('M50 150l15 30 33 3-25 22 8 33-31-18-30 18 9-33-25-22 33-3zM270 640q40-60 80 0t-80 0M60 620h70M60 640h50M290 160l60 60M350 160l-60 60M180 390q20-30 40 0t40 0','#3b2a1c99')+rc(300,380,60,26,'#eee','transform="rotate(-20 330 393)"')+rc(300,380,26,26,'#36a','transform="rotate(-20 330 393)"')],
+d3:['放課後の机',wood('#7a3f22','#5e2e17')+ln('M400 40L0 420V560L400 180zM400 260L0 640V740L400 360z','none',0,'#ffb04755')],
+t1:['教室（俯瞰）',desks('#a87d4f','#dcb57c')],
+t2:['机を寄せた決戦場',desks('#96704a','#d0a770',(c,r)=>(c===1||c===2)&&r>0&&r<5)+'<circle cx="200" cy="420" r="80" fill="none" stroke="#fff9" stroke-width="5" stroke-dasharray="18 12"/>'],
+t3:['夜の教室',desks('#171d33','#3b4566')+times(4,i=>ln(`M0 ${80+i*170}l150 60v80L0 ${160+i*170}z`,'none',0,'#9bc0ff26'))],
+e1:['黒板',rc(0,0,400,800,'#1d4a38')+rc(6,6,388,788,'none','stroke="#a98456" stroke-width="12"')+ln('M40 90q60-30 120 0M250 700l40-60 40 60zM60 690h90M60 715h60M310 110v60M280 140h60','#fff6')],
+e2:['体育館',wood('#b9803f','#a46f33')+ln('M20 20H380V780H20zM20 400H380M130 20v150h140V20M130 780V630h140v150','#fff',5)+'<circle cx="200" cy="400" r="70" fill="none" stroke="#c33" stroke-width="6"/>'],
+e3:['校庭',rc(0,0,400,800,'#b08a5c')+times(90,i=>rc(i*137%397,i*211%797,4,4,'#0002'))+times(3,i=>rc(25+i*28,25+i*28,350-i*56,750-i*56,'none',`rx="${170-i*28}" stroke="#fffc" stroke-width="4"`))],
+e4:['プール',rc(0,0,400,800,'#1679a8')+times(4,i=>ln(`M${80+i*80} 0V800`,'#fff8',5)+ln(`M${80+i*80} 0V800`,'#d33','5" stroke-dasharray="20 20'))+times(20,i=>ln(`M0 ${i*42+20}q25-12 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0`,'#9ef5',2))],
+e5:['屋上の夕焼け','<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#392a63"/><stop offset=".35" stop-color="#e8734a"/></linearGradient>'+rc(0,0,400,290,'url(#g)')+rc(0,280,400,520,'#6d7078')+times(21,i=>ln(`M${i*20} 215V290`,'#222',2))+ln('M0 220H400M0 285H400','#222',5)+times(5,i=>ln(`M0 ${380+i*100}H400`,'#0003'))]};
+const bgUrl=k=>`url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">${BG[k][1]}</svg>`).replace(/\(/g,'%28').replace(/\)/g,'%29').replace(/'/g,'%27')})`;
+const bgStore=()=>{try{return JSON.parse(localStorage.cbbg||'{}')}catch(e){return{}}};
+const bgKey=()=>G.online?U?.uid:'p'+G.turn;
+const bgAttr=()=>{const k=bgStore()[bgKey()];return BG[k]?` has-bg" style="background-image:${esc(bgUrl(k))}`:''};
+let bgWho='';
+function bgPick(who=bgWho){const t=[...(U?[[U.uid,'オンライン対戦（自分）']]:[]),['p0','オフライン：プレイヤー1'],['p1','オフライン：プレイヤー2']];bgWho=t.some(x=>x[0]===who)?who:t[0][0];const now=bgStore()[bgWho]||'';
+ view(`<h2>対戦の背景</h2><p>${t.map(([k,n])=>`<button class="${k===bgWho?'on':''}" onclick="bgPick('${esc(k)}')">${n}</button>`).join('')}</p><div class="bgs">${['',...Object.keys(BG)].map(k=>`<button class="${k===now?'on':''}" onclick="bgSet('${k}')">${k?`<i style="background-image:${esc(bgUrl(k))}"></i>`:'<i></i>'}<span>${k?BG[k][0]:'なし'}</span></button>`).join('')}</div>`,account)}
+function bgSet(k){const s=bgStore();s[bgWho]=k;try{localStorage.cbbg=JSON.stringify(s)}catch(e){return alert('保存できませんでした')}bgPick()}
+
 // 対戦
 const avatar=(icon,name)=>String(icon||'').startsWith('data:image/')?`<img class="av" src="${esc(icon)}" alt="${esc(name)}">`:`<div class="av">${esc(String(name)[0])}</div>`;
 function who(i,note=''){const u=G.online?seats[i]:i===0?U:null,name=u?.name||`プレイヤー${i+1}`;return `<div class="who">${avatar(u?.icon,name)}<div class="hp">${G.ps[i].hp}</div><span>${esc(name)}${note}</span></div>`}
@@ -615,7 +659,7 @@ function board(){push();const s=G.online?seat():G.turn,spec=s<0,v=spec?0:s,mine=
  const pile=n=>`<div class="back pile">${n}</div>`,yard=q=>`<button class="yard" aria-label="墓地" onclick="showGrave(${G.ps.indexOf(q)})">${q.grave.length}</button>`;
  if(mine&&pend!==null){const x=p.hand[pend.i],e=needs(x)[pend.sel.length],list=(q,s,l)=>q.field.map((c,j)=>btn(`${l}：${esc(c.name)}`,`pickTarget(${s},${j})`)).join('');
  act=`<p>${esc(x.name)}の対象</p><p>${esc(effText(e))}</p>`+(PLAYERT.includes(e.eff)?btn('自分','pickTarget(0,-1)')+btn('相手','pickTarget(1,-1)'):list(p,0,'自分')+list(o,1,'相手')+(e.eff==='回復'?btn('自分のプレイヤーを回復','pickTarget(0,-1)'):''))}
- view(`<div class="bd"><p>${esc(G.log)}　イベント：${G.event?esc(`${G.event.name}（${G.event.cond} 攻撃+${G.event.atk} HP${G.event.hp}）`):'なし'}</p>
+ view(`<div class="bd${bgAttr()}"><p>${esc(G.log)}　イベント：${G.event?esc(`${G.event.name}（${G.event.cond} 攻撃+${G.event.atk} HP${G.event.hp}）`):'なし'}</p>
  <div class="side"><div>${yard(o)}${pile(o.deck.length)}</div><div><div class="row">${o.hand.map(c=>spec?face(c):'<div class="back"></div>').join('')}</div></div><span></span></div>${who(1-v)}
  <div class="row field">${o.field.map(c=>face(c)).join('')}</div><div class="row field">${p.field.map((c,i)=>face(c,mine&&c.ready?`sel=${i};board()`:'',sel===i?'sel':'',!mine?'':c.ready?'このカードで行動':'この番は行動できません')).join('')}</div><div class="act">${act}</div>
  ${who(v,spec?'（観戦中）':'')}
@@ -756,7 +800,7 @@ function resetRules(){if(!confirm('ルールとイベントを初期設定に戻
 function theme(t){if(t)localStorage.cbt=t;document.body.className=localStorage.cbt||''}
 function record(c){if(D.room){c.rev=Date.now();c.pending=!!R().approve}if(E.i===undefined)c.by=meId();if(c.by!==meId())return;madeOf()[c.id]=c;if(U)db(`users/${U.uid}/made/${c.id}`,'PUT',JSON.stringify(c)).catch(fail)}
 async function loadMine(){if(!U)return;try{const d=await db(`users/${U.uid}`)||{};const mb={};for(const x of Object.values(d.made||{})){const c=norm(JSON.parse(x));mb[c.id]=c}D.madeBy[U.uid]=mb;D.savedBy[U.uid]=d.decks||{};save()}catch(e){fail(e)}}
-function account(){view(`<h2>設定・記録</h2>${langSel()}${U?`<div class="who">${avatar(U.icon,U.name)}</div><label>アイコンを編集 <input type="file" accept="image/*" onchange="setIcon(this)"></label><label>アカウント名 <input id="nn" value="${esc(U.name)}"></label>${btn('名前を変更','rename()')}${U.email?btn('パスワードを再設定','resetPw(U.email)'):''}`:''}<h3>テーマ</h3>${btn('ダーク',"theme('dark')")}${btn('ライト',"theme('light')")}<h3>記録</h3>${btn('追加したカード','myCards()')}${btn('保存したデッキ','myDecks()')}<h3>その他</h3>${btn('評価','review()')}${btn('利用規約','terms()')}${U?btn('ログアウト','logout()'):btn('ログイン・新規登録','loginView()')}`,home)}
+function account(){view(`<h2>設定・記録</h2>${langSel()}${U?`<div class="who">${avatar(U.icon,U.name)}</div><label>アイコンを編集 <input type="file" accept="image/*" onchange="setIcon(this)"></label><label>アカウント名 <input id="nn" value="${esc(U.name)}"></label>${btn('名前を変更','rename()')}${U.email?btn('パスワードを再設定','resetPw(U.email)'):''}`:''}<h3>テーマ</h3>${btn('ダーク',"theme('dark')")}${btn('ライト',"theme('light')")}<h3>対戦の背景</h3>${btn('背景を選ぶ','bgPick()')}<h3>記録</h3>${btn('追加したカード','myCards()')}${btn('保存したデッキ','myDecks()')}<h3>その他</h3>${btn('評価','review()')}${btn('利用規約','terms()')}${U?btn('ログアウト','logout()'):btn('ログイン・新規登録','loginView()')}`,home)}
 async function rename(){const n=$('#nn').value.trim();if(!n)return;try{await db(`users/${U.uid}/name`,'PUT',n);U.name=n;localStorage.cbu=JSON.stringify(U);account()}catch(e){fail(e)}}
 async function myCards(){await loadMine();const mine=Object.values(madeOf()).filter(c=>c.by===meId());view(`<h2>追加したカード</h2><div class="row">${mine.map(c=>face(c)).join('')||'<p>まだありません。</p>'}</div>`,account)}
 function saveDeck(p){if(!count(p))return alert('カードを入れてください');const name=prompt('デッキの名前');if(!name)return;const k='k'+Date.now(),list=Object.entries(D.decks[p]).map(([id,n])=>[D.cards.find(c=>c.id===id)?.name,n]).filter(x=>x[0]&&x[1]),d={name,ids:JSON.stringify(D.decks[p]),list:JSON.stringify(list)};savedOf()[k]=d;save();if(U)db(`users/${U.uid}/decks/${k}`,'PUT',d).catch(fail);deck(p)}
@@ -768,7 +812,7 @@ async function sendReview(){try{await db(`reviews/${U.uid}`,'PUT',{name:U.name,s
 const terms=()=>view(`<h2>利用規約</h2>${['このゲームは招待された身内だけで遊びます。','実在の人の名前や写真は、本人の了解を取ってから登録します。','本人から頼まれたら、そのカードはすぐに直すか削除します。','いやがらせや、本人が傷つく内容は書きません。','カードの画像、招待コード、データは外部に公開しません。'].map(t=>`<p>・${t}</p>`).join('')}`,account);
 const showRules=settings;settings=()=>{showRules();if(D.room&&!D.isOwner){document.querySelectorAll('#app input,#app button').forEach(e=>e.disabled=true);$('#app').insertAdjacentHTML('afterbegin','<p>ルールを変更できるのは部屋主だけです。</p>')}};
 theme();
-$('#nav').innerHTML=`<button id="bk" aria-label="戻る" onclick="UP&&UP()">←</button><button aria-label="ホーム" onclick="home()"><svg width="24" height="24" viewBox="0 0 24 24" fill="#000"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg></button><button id="me" onclick="account()" aria-label="設定・記録"></button>`;['home','account','offline','online','lobby','cards','deck','settings','edit','editItem','board','terms','review','myCards','myDecks','loginView'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=(...a)=>{try{sessionStorage.cbs=JSON.stringify({n,a})}catch(e){}const r=f(...a);if(n==='lobby')beat();return r}});
+$('#nav').innerHTML=`<button id="bk" aria-label="戻る" onclick="UP&&UP()">←</button><button aria-label="ホーム" onclick="home()"><svg width="24" height="24" viewBox="0 0 24 24" fill="#000"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg></button><button id="me" onclick="account()" aria-label="設定・記録"></button>`;['home','account','offline','online','lobby','cards','deck','settings','edit','editItem','board','terms','review','bgPick','myCards','myDecks','loginView'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=(...a)=>{try{sessionStorage.cbs=JSON.stringify({n,a})}catch(e){}const r=f(...a);if(n==='lobby')beat();return r}});
 addEventListener('pagehide',()=>{try{if(G&&!G.online)sessionStorage.cbg=ser();else sessionStorage.removeItem('cbg')}catch(e){}});
 async function restore(){let at={},g=null;try{at=JSON.parse(sessionStorage.cbs||'{}');g=sessionStorage.cbg}catch(e){}
  const photos=()=>JSON.parse(g,(k,v)=>{if(v&&v.id){const c=D.cards.find(c=>c.id===v.id);if(c)v.photo=c.photo}return v});
