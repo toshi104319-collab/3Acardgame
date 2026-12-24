@@ -51,9 +51,22 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius
 fieldset{border:1px solid #9bb5a8;border-radius:6px;margin:6px 0}
 .has-bg{background-size:cover;background-position:center;color:#fff;margin-inline:-10px;padding:6px 10px;min-height:90vh}.has-bg>p,.has-bg .who,.has-bg .act:not(:empty){background:#000a;color:#fff;border-radius:6px;padding-inline:6px}
 .bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.bgs i{display:block;height:120px;background:#555 center/cover;border-radius:4px}.bgs span{font-size:12px}button.on{outline:4px solid #e8553a}
+.mat{background:#18315c;border:3px solid #e9d27a;border-radius:10px;margin-inline:-6px}.mat .field{background:#21427a;border:2px solid #e9d27a;border-radius:8px;min-height:90px;margin-block:6px}.mat .pile,.mat .yard{outline:2px solid #e9d27a;outline-offset:2px}
+.desks .field{position:relative;aspect-ratio:13/9;box-sizing:border-box;margin:0;border:0;background:var(--d0) center/100% 100%;align-content:center;align-items:center;justify-content:center;padding:4px 2px 4px 46px}.desks .field~.field{background-image:var(--d1);padding:4px 46px 4px 2px}
+.desks .piles{position:absolute;left:4px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}.desks .field~.field .piles{left:auto;right:4px}.desks .piles>*{width:36px;margin:0;box-sizing:border-box}
 </style></head><body><nav id="nav"></nav><div id="spin" hidden></div><p id="net"></p><div id="ov" hidden></div><main id="app"></main><script>
+// 保存が使えない表示環境（チャットのプレビューなど）では、開いている間だけメモリに保存する
+for(const k of['localStorage','sessionStorage'])try{window[k].length}catch(e){const m={};Object.defineProperties(m,{getItem:{value:n=>m[n]??null},setItem:{value:(n,v)=>{m[n]=String(v)}},removeItem:{value:n=>{delete m[n]}}});Object.defineProperty(window,k,{value:m,configurable:true})}
 let LANG='ja';try{LANG=localStorage.cbl||'ja'}catch(e){}
-const L=`対戦の背景|Battle background|Sfondo della partita
+const L=`机2台（昼）|Two desks (day)|Due banchi (giorno)
+机2台（夕方）|Two desks (evening)|Due banchi (sera)
+公園の机（昼）|Park table (day)|Tavolo al parco (giorno)
+公園の机（夕方）|Park table (evening)|Tavolo al parco (sera)
+プレイマット|Playmat|Tappetino
+自分の写真|My photo|La mia foto
+写真から追加|Add from photo|Aggiungi da foto
+画像を読み込めませんでした|Could not load the image|Impossibile caricare l’immagine
+対戦の背景|Battle background|Sfondo della partita
 背景を選ぶ|Choose background|Scegli lo sfondo
 オンライン対戦（自分）|Online (you)|Online (tu)
 オフライン：プレイヤー1|Offline: Player 1|Offline: Giocatore 1
@@ -68,7 +81,6 @@ const L=`対戦の背景|Battle background|Sfondo della partita
 体育館|Gym|Palestra
 校庭|Schoolyard|Cortile
 プール|Pool|Piscina
-屋上の夕焼け|Rooftop sunset|Tramonto sul tetto
 保存できませんでした|Could not save|Salvataggio non riuscito
 自作カードゲーム|My Card Game|Il mio gioco di carte
 国語|Japanese|Giapponese
@@ -594,14 +606,25 @@ e1:['黒板',rc(0,0,400,800,'#1d4a38')+rc(6,6,388,788,'none','stroke="#a98456" s
 e2:['体育館',wood('#b9803f','#a46f33')+ln('M20 20H380V780H20zM20 400H380M130 20v150h140V20M130 780V630h140v150','#fff',5)+'<circle cx="200" cy="400" r="70" fill="none" stroke="#c33" stroke-width="6"/>'],
 e3:['校庭',rc(0,0,400,800,'#b08a5c')+times(90,i=>rc(i*137%397,i*211%797,4,4,'#0002'))+times(3,i=>rc(25+i*28,25+i*28,350-i*56,750-i*56,'none',`rx="${170-i*28}" stroke="#fffc" stroke-width="4"`))],
 e4:['プール',rc(0,0,400,800,'#1679a8')+times(4,i=>ln(`M${80+i*80} 0V800`,'#fff8',5)+ln(`M${80+i*80} 0V800`,'#d33','5" stroke-dasharray="20 20'))+times(20,i=>ln(`M0 ${i*42+20}q25-12 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0`,'#9ef5',2))],
-e5:['屋上の夕焼け','<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#392a63"/><stop offset=".35" stop-color="#e8734a"/></linearGradient>'+rc(0,0,400,290,'url(#g)')+rc(0,280,400,520,'#6d7078')+times(21,i=>ln(`M${i*20} 215V290`,'#222',2))+ln('M0 220H400M0 285H400','#222',5)+times(5,i=>ln(`M0 ${380+i*100}H400`,'#0003'))]};
+e6:['プレイマット',rc(0,0,400,800,'#18315c')+times(2,i=>rc(40,190+i*260,320,160,'#21427a','stroke="#e9d27a" stroke-width="5"'))+ln('M20 400H380','#e9d27a',5)+rc(10,10,380,780,'none','stroke="#e9d27a" stroke-width="8"')]};
+// 公園：机の中央にパラソル（影だけ）。画面には机の左側が映る
+const park=(z,warm)=>`<g transform="translate(${200-200*z} ${400-400*z}) scale(${z})">`+rc(0,0,400,800,'#5f9a46')+rc(31,50,400,708,'#b98552','stroke="#5a3718" stroke-width="5"')+times(7,i=>ln(`M${81+i*50} 50V758`,'#5a3718'))+'<g opacity=".28"><circle cx="341" cy="404" r="233"/></g>'+ln('M176 239L506 569M506 239L176 569','#0004',5)+'</g>'+(warm?rc(0,0,400,800,'#ff7a1a','opacity=".2"'):'');
+BG.g1=['公園の机（昼）',park(1)];BG.g2=['公園の机（夕方）',park(1.08,1)];
+// 机2台の向かい合わせ。机（13:9）は場の要素に描くので、カードと山札・墓地が必ず机に乗る
+const floorSvg=warm=>rc(0,0,400,800,warm?'#5a3f33':'#6e5a46')+times(20,i=>ln(`M0 ${i*40}H400`,'#0004',1)+times(4,j=>ln(`M${i%2*60+j*120} ${i*40}v40`,'#0004',1)));
+const deskTop=(warm,item)=>rc(0,0,360,249,warm?'#b47840':'#c8965c','stroke="#5a3718" stroke-width="8"')+times(7,i=>rc(4,30+i*32,352,2,'#0001'))+(item?rc(38,228,97,9,'#f2c230')+rc(135,228,12,9,'#e8c9a0')+rc(28,228,10,9,'#e77')+rc(300,218,34,18,'#eee')+rc(300,218,14,18,'#36a'):rc(280,10,72,100,'#f7f5ec','stroke="#3b6ea5" stroke-width="3"')+times(7,i=>rc(288,26+i*11,56,1,'#8ab'))+rc(150,14,97,9,'#f2c230'));
+const svgUrl=(b,w,h)=>`url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="${h>300?'xMidYMid slice':'none'}">${b}</svg>`).replace(/\(/g,'%28').replace(/\)/g,'%29').replace(/'/g,'%27')})`;
+['昼','夕方'].forEach((n,w)=>BG['k'+(w+1)]=[`机2台（${n}）`,floorSvg(w)+times(2,i=>`<g transform="translate(20 ${152+i*249})">${deskTop(w,i)}</g>`)]);
+function deskPiles(){const b=$('.bd.desks');if(!b)return;const f=b.querySelectorAll('.field'),s=b.querySelectorAll('.side');[s[0].firstElementChild,s[1].lastElementChild].forEach((d,i)=>{d.replaceWith(document.createElement('span'));d.className='piles';f[i].append(d)})}
 const bgUrl=k=>`url(data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">${BG[k][1]}</svg>`).replace(/\(/g,'%28').replace(/\)/g,'%29').replace(/'/g,'%27')})`;
 const bgStore=()=>{try{return JSON.parse(localStorage.cbbg||'{}')}catch(e){return{}}};
 const bgKey=()=>G.online?U?.uid:'p'+G.turn;
-const bgAttr=()=>{const k=bgStore()[bgKey()];return BG[k]?` has-bg" style="background-image:${esc(bgUrl(k))}`:''};
+const bgAttr=()=>{const k=bgStore()[bgKey()];if(k==='k1'||k==='k2'){const w=k==='k2'?1:0;return` has-bg desks" style="background-image:${esc(svgUrl(floorSvg(w),400,800))};--d0:${esc(svgUrl(deskTop(w,0),360,249))};--d1:${esc(svgUrl(deskTop(w,1),360,249))}`}if(k==='e6')return' has-bg mat';if(k==='ph'&&bgPhoto(bgKey()))return` has-bg" style="background-image:url(${esc(bgPhoto(bgKey()))})`;return BG[k]?` has-bg" style="background-image:${esc(bgUrl(k))}`:''};
 let bgWho='';
+const bgPhoto=w=>{const d=localStorage['cbph_'+w]||'';return d.startsWith('data:image/jpeg;base64,')?d:''};
+function bgAdd(input){const f=input.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*r;c.height=img.height*r;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage['cbph_'+bgWho]=c.toDataURL('image/jpeg',.7)}catch(e){return alert('保存できませんでした')}bgSet('ph')};img.onerror=()=>alert('画像を読み込めませんでした');img.src=u}
 function bgPick(who=bgWho){const t=[...(U?[[U.uid,'オンライン対戦（自分）']]:[]),['p0','オフライン：プレイヤー1'],['p1','オフライン：プレイヤー2']];bgWho=t.some(x=>x[0]===who)?who:t[0][0];const now=bgStore()[bgWho]||'';
- view(`<h2>対戦の背景</h2><p>${t.map(([k,n])=>`<button class="${k===bgWho?'on':''}" onclick="bgPick('${esc(k)}')">${n}</button>`).join('')}</p><div class="bgs">${['',...Object.keys(BG)].map(k=>`<button class="${k===now?'on':''}" onclick="bgSet('${k}')">${k?`<i style="background-image:${esc(bgUrl(k))}"></i>`:'<i></i>'}<span>${k?BG[k][0]:'なし'}</span></button>`).join('')}</div>`,account)}
+ view(`<h2>対戦の背景</h2><p>${t.map(([k,n])=>`<button class="${k===bgWho?'on':''}" onclick="bgPick('${esc(k)}')">${n}</button>`).join('')}</p><div class="bgs">${['',...Object.keys(BG)].map(k=>`<button class="${k===now?'on':''}" onclick="bgSet('${k}')">${k?`<i style="background-image:${esc(bgUrl(k))}"></i>`:'<i></i>'}<span>${k?BG[k][0]:'なし'}</span></button>`).join('')}${bgPhoto(bgWho)?`<button class="${now==='ph'?'on':''}" onclick="bgSet('ph')"><i style="background-image:url(${esc(bgPhoto(bgWho))})"></i><span>自分の写真</span></button>`:''}</div><label>写真から追加 <input type="file" accept="image/*" onchange="bgAdd(this)"></label>`,account)}
 function bgSet(k){const s=bgStore();s[bgWho]=k;try{localStorage.cbbg=JSON.stringify(s)}catch(e){return alert('保存できませんでした')}bgPick()}
 
 // 対戦
@@ -811,6 +834,7 @@ async function review(){if(!U)return alert('評価するにはログインして
 async function sendReview(){try{await db(`reviews/${U.uid}`,'PUT',{name:U.name,star:$('#st').value,text:$('#cm').value.trim()});review()}catch(e){fail(e)}}
 const terms=()=>view(`<h2>利用規約</h2>${['このゲームは招待された身内だけで遊びます。','実在の人の名前や写真は、本人の了解を取ってから登録します。','本人から頼まれたら、そのカードはすぐに直すか削除します。','いやがらせや、本人が傷つく内容は書きません。','カードの画像、招待コード、データは外部に公開しません。'].map(t=>`<p>・${t}</p>`).join('')}`,account);
 const showRules=settings;settings=()=>{showRules();if(D.room&&!D.isOwner){document.querySelectorAll('#app input,#app button').forEach(e=>e.disabled=true);$('#app').insertAdjacentHTML('afterbegin','<p>ルールを変更できるのは部屋主だけです。</p>')}};
+const boardBase=board;board=()=>{boardBase();deskPiles()};
 theme();
 $('#nav').innerHTML=`<button id="bk" aria-label="戻る" onclick="UP&&UP()">←</button><button aria-label="ホーム" onclick="home()"><svg width="24" height="24" viewBox="0 0 24 24" fill="#000"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg></button><button id="me" onclick="account()" aria-label="設定・記録"></button>`;['home','account','offline','online','lobby','cards','deck','settings','edit','editItem','board','terms','review','bgPick','myCards','myDecks','loginView'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=(...a)=>{try{sessionStorage.cbs=JSON.stringify({n,a})}catch(e){}const r=f(...a);if(n==='lobby')beat();return r}});
 addEventListener('pagehide',()=>{try{if(G&&!G.online)sessionStorage.cbg=ser();else sessionStorage.removeItem('cbg')}catch(e){}});
